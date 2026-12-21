@@ -176,8 +176,12 @@ export function validateEntry(inp: EntryInput, mode: "post" | "draft"): string[]
     if (!a) errs.push(`السطر ${n}: اختر حساباً.`);
     else {
       if (!a.leaf) errs.push(`السطر ${n}: الحساب «${a.name}» حساب رئيسي، اختر حساباً فرعياً.`);
+      if (a.cur && a.cur !== inp.cur)
+        errs.push(`السطر ${n}: الحساب «${a.name}» مخصص لعملة ${a.cur} ولا يقبل قيداً بعملة ${inp.cur}.`);
       if ((a.role === "ar" || a.role === "ap") && !l.party)
         errs.push(`السطر ${n}: يجب تحديد ${a.role === "ar" ? "العميل" : "المورد"} لهذا الحساب.`);
+      if (a.role !== "ar" && a.role !== "ap" && l.party)
+        errs.push(`السطر ${n}: لا يمكن ربط طرف بهذا الحساب.`);
     }
     if (!Number.isFinite(l.dr) || !Number.isFinite(l.cr)) {
       errs.push(`السطر ${n}: المبلغ يجب أن يكون رقماً صالحاً ومحدوداً.`);
@@ -185,6 +189,8 @@ export function validateEntry(inp: EntryInput, mode: "post" | "draft"): string[]
     }
     if (l.dr > 0 && l.cr > 0) errs.push(`السطر ${n}: لا يجوز إدخال مدين ودائن في نفس السطر.`);
     if (l.dr < 0 || l.cr < 0) errs.push(`السطر ${n}: لا يجوز إدخال مبلغ سالب.`);
+    if (l.dr > Number.MAX_SAFE_INTEGER || l.cr > Number.MAX_SAFE_INTEGER)
+      errs.push(`السطر ${n}: المبلغ أكبر من الحد الآمن للأرقام.`);
     if (!(l.dr > 0) && !(l.cr > 0)) errs.push(`السطر ${n}: أدخل مبلغاً مديناً أو دائناً.`);
     if (a?.role === "ar" && l.party && !PARTIES.some((p) => p.id === l.party && p.kind === "customer"))
       errs.push(`السطر ${n}: الطرف المحدد ليس عميلاً مسجلاً.`);
@@ -192,6 +198,8 @@ export function validateEntry(inp: EntryInput, mode: "post" | "draft"): string[]
       errs.push(`السطر ${n}: الطرف المحدد ليس مورداً مسجلاً.`);
   });
   if (mode === "post") {
+    if (!["YER", "SAR", "USD"].includes(inp.cur))
+      errs.push("عملة القيد غير مدعومة.");
     const t = entryTotals(lines);
     if (!Number.isFinite(t.dr) || !Number.isFinite(t.cr) || !Number.isFinite(t.diff))
       errs.push("إجمالي القيد يتجاوز النطاق الرقمي المسموح.");
