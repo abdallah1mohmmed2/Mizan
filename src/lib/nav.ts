@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, BookOpen, ListTree, Receipt, Landmark, Users, ShoppingCart, Building,
+  LayoutDashboard, BookOpen, ListTree, Receipt, Landmark, Users, ShoppingCart, Building, Building,
   ShoppingBag, Undo2, Warehouse, Barcode, UserCog, Building2, Coins, BarChart3, Network,
   ShieldCheck, DatabaseBackup, Bot, ScrollText, GitBranch, Banknote, type LucideIcon,
 } from "lucide-react";
@@ -65,6 +65,7 @@ export const NAV: NavGroup[] = [
   {
     title: "الإدارة والنظام",
     items: [
+      { slug: "company", title: "ملف الشركة", icon: Building, ready: true, desc: "بيانات المنشأة والعملة الأساسية والسنة المالية.", features: ["بيانات الشركة والفرع", "العملة الأساسية", "بداية السنة المالية"], phase: "المرحلة 1" },
       { slug: "assistant", title: "المساعد المحاسبي الذكي", icon: Bot, desc: "اسأل عن بياناتك المحاسبية الفعلية. تتوفر نسخة أولية من نافذة المساعد من الشريط العلوي.", features: ["أسئلة حرة مبنية على بياناتك", "تفسير القيود والتحذير من الأخطاء"], phase: "المرحلة 5" },
       { slug: "branches", title: "الفروع والمؤسسات", icon: GitBranch, desc: "إدارة الشركات والفروع مع عزل كامل لبيانات كل شركة.", features: ["تعدد الشركات", "تقارير موحدة", "صلاحيات لكل فرع"], phase: "المرحلة 3" },
       { slug: "users", title: "المستخدمون والصلاحيات", icon: ShieldCheck, desc: "الأدوار والصلاحيات الدقيقة لكل شاشة وعملية.", features: ["أدوار وصلاحيات", "قيود على الفترات والمبالغ", "مصادقة ثنائية"], phase: "المرحلة 3" },
