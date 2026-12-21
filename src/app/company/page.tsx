@@ -1,1 +1,5 @@
-import { CompanySettings } from "@/components/company/CompanySettings";\n\nexport default function CompanyPage() {\n  return <CompanySettings />;\n}\n
+import { CompanySettings } from "@/components/company/CompanySettings";
+
+export default function CompanyPage() {
+  return <CompanySettings />;
+}
