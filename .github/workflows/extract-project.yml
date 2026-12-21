@@ -6,7 +6,7 @@ on:
     paths:
       - "mizan-smart-erp-local-first-v1.zip"
       - ".github/workflows/extract-project.yml"
-      - ".mizan-extract-trigger
+      - ".mizan-extract-trigger"
 
 permissions:
   contents: write
