@@ -126,7 +126,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const restoredAccounts = snapshot.accounts ?? ACCOUNTS;
           if (!Array.isArray(restoredAccounts) || restoredAccounts.some((a) => !a || typeof a.code !== "string" || !a.code.trim() || typeof a.name !== "string" || !a.name.trim() || !["asset", "liability", "equity", "revenue", "expense"].includes(a.type) || typeof a.leaf !== "boolean") || new Set(restoredAccounts.map((a) => a.code)).size !== restoredAccounts.length || restoredAccounts.some((a) => a.parent && !restoredAccounts.some((p) => p.code === a.parent && !p.leaf))) throw new Error("دليل الحسابات المحلي غير صالح. أوقفنا الكتابة لحماية البيانات.");
           const restoredCompany = snapshot.company ?? { ...COMPANY, activity: "تجارة عامة", phone: "", address: "", baseCurrency: "YER" as const, fiscalYearStart: "2026-01-01" };
-          if (!restoredCompany || typeof restoredCompany.name !== "string" || !restoredCompany.name.trim() || typeof restoredCompany.activity !== "string" || !["YER", "SAR", "USD"].includes(restoredCompany.baseCurrency) || typeof restoredCompany.fiscalYearStart !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(restoredCompany.fiscalYearStart) || typeof restoredCompany.branch !== "string" || typeof restoredCompany.phone !== "string" || typeof restoredCompany.address !== "string" || typeof restoredCompany.user !== "string" || typeof restoredCompany.role !== "string") throw new Error("ملف الشركة المحلي غير صالح. أوقفنا الكتابة لحماية البيانات.");
+          if (!restoredCompany || typeof restoredCompany.name !== "string" || !restoredCompany.name.trim() || typeof restoredCompany.activity !== "string" || !["YER", "SAR", "USD"].includes(restoredCompany.baseCurrency) || typeof restoredCompany.fiscalYearStart !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(restoredCompany.fiscalYearStart) || typeof restoredCompany.branch !== "string" || typeof restoredCompany.phone !== "string" || typeof restoredCompany.address !== "string" || typeof restoredCompany.user !== "string" || typeof restoredCompany.role !== "string") throw new Error("ملف الشركة المحلي غير صالح. أوقفنا الكتابة لحماية البيانات.");
           setCompany(restoredCompany);
           registerAccounts(restoredAccounts);
           setAccounts(restoredAccounts);
@@ -174,7 +174,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!next.name.trim()) return { ok: false, error: "اسم الشركة مطلوب." };
     if (!next.activity.trim()) return { ok: false, error: "النشاط التجاري مطلوب." };
     if (!["YER", "SAR", "USD"].includes(next.baseCurrency)) return { ok: false, error: "العملة الأساسية غير مدعومة." };
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(next.fiscalYearStart) || !Number.isFinite(Date.parse(next.fiscalYearStart + "T00:00:00Z")) || new Date(next.fiscalYearStart + "T00:00:00Z").toISOString().slice(0,10) !== next.fiscalYearStart) return { ok: false, error: "تاريخ بداية السنة المالية غير صالح." };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(next.fiscalYearStart) || !Number.isFinite(Date.parse(next.fiscalYearStart + "T00:00:00Z")) || new Date(next.fiscalYearStart + "T00:00:00Z").toISOString().slice(0,10) !== next.fiscalYearStart) return { ok: false, error: "تاريخ بداية السنة المالية غير صالح." };
     setCompany({ ...next, name: next.name.trim(), activity: next.activity.trim(), branch: next.branch.trim(), phone: next.phone.trim(), address: next.address.trim(), user: next.user.trim(), role: next.role.trim() });
     return { ok: true };
   }, []);
