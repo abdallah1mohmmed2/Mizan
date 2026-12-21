@@ -5,6 +5,13 @@ import {
 import { AR_MONTHS, CURRENCIES, round2, type CurCode } from "./format";
 
 export const accMap = new Map<string, Account>(ACCOUNTS.map((a) => [a.code, a]));
+
+/** Replace the chart used by accounting validations and balance helpers. */
+export function registerAccounts(accounts: Account[]) {
+  accMap.clear();
+  for (const account of accounts) accMap.set(account.code, account);
+}
+
 export const leafAccounts = ACCOUNTS.filter((a) => a.leaf);
 export const partyMap = new Map(PARTIES.map((p) => [p.id, p]));
 export const accName = (code: string) => accMap.get(code)?.name ?? code;
