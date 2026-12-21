@@ -10,9 +10,10 @@ export const accMap = new Map<string, Account>(ACCOUNTS.map((a) => [a.code, a]))
 export function registerAccounts(accounts: Account[]) {
   accMap.clear();
   for (const account of accounts) accMap.set(account.code, account);
+  leafAccounts = accounts.filter((account) => account.leaf);
 }
 
-export const leafAccounts = ACCOUNTS.filter((a) => a.leaf);
+export let leafAccounts = ACCOUNTS.filter((a) => a.leaf);
 export const partyMap = new Map(PARTIES.map((p) => [p.id, p]));
 export const accName = (code: string) => accMap.get(code)?.name ?? code;
 export const partyName = (id?: string) => (id ? partyMap.get(id)?.name ?? id : "");
