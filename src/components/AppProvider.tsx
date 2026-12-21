@@ -91,7 +91,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const entriesValid = Array.isArray(snapshot.entries) && snapshot.entries.every((entry) => {
             if (!entry || typeof entry.id !== "string" || !entry.id ||
               typeof entry.no !== "string" || !entry.no ||
-              typeof entry.date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(entry.date) ||
+              typeof entry.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date) ||
               !Number.isFinite(Date.parse(`${entry.date}T00:00:00Z`)) ||
               new Date(`${entry.date}T00:00:00Z`).toISOString().slice(0, 10) !== entry.date ||
               typeof entry.desc !== "string" || !entry.desc.trim() ||
