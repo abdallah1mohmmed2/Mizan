@@ -3,7 +3,7 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode,
 } from "react";
-import { ACCOUNTS, COMPANY, DEFAULT_RATES, SEED_ENTRIES, type Account, type JEntry } from "@/lib/demo-data";
+import { ACCOUNTS, COMPANY, DEFAULT_RATES, SEED_ENTRIES, type Account, type CompanyProfile, type JEntry } from "@/lib/demo-data";
 import { fmtMoney, type CurCode } from "@/lib/format";
 import { readLocalSnapshot, writeLocalSnapshot } from "@/lib/local-store";
 import {
@@ -25,6 +25,8 @@ export interface Toast { id: number; kind: "success" | "error" | "warn" | "info"
 interface Ctx {
   entries: JEntry[];
   accounts: Account[];
+  company: CompanyProfile;
+  updateCompany: (company: CompanyProfile) => { ok: boolean; error?: string };
   addAccount: (account: Account) => { ok: boolean; error?: string };
   updateAccount: (code: string, patch: Pick<Account, "name" | "type">) => { ok: boolean; error?: string };
   rates: Record<CurCode, number>;
@@ -70,6 +72,7 @@ export const useApp = () => {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<JEntry[]>(SEED_ENTRIES);
   const [accounts, setAccounts] = useState<Account[]>(ACCOUNTS);
+  const [company, setCompany] = useState<CompanyProfile>({ ...COMPANY, activity: "تجارة عامة", phone: "", address: "", baseCurrency: "YER", fiscalYearStart: "2026-01-01" });
   const [rates, setRates] = useState(DEFAULT_RATES);
   const [displayCur, setDisplayCur] = useState<CurCode>("YER");
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -112,7 +115,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return true;
           });
           const valid =
-            (snapshot.schemaVersion === 1 || snapshot.schemaVersion === 2) &&
+            (snapshot.schemaVersion === 1 || snapshot.schemaVersion === 2 || snapshot.schemaVersion === 3) &&
             entriesValid &&
             snapshot.rates &&
             Number.isFinite(snapshot.rates.YER) && snapshot.rates.YER > 0 &&
@@ -122,6 +125,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (!valid) throw new Error("نسخة البيانات المحلية غير صالحة أو من إصدار غير مدعوم. أوقفنا الكتابة لحماية بياناتك.");
           const restoredAccounts = snapshot.accounts ?? ACCOUNTS;
           if (!Array.isArray(restoredAccounts) || restoredAccounts.some((a) => !a || typeof a.code !== "string" || !a.code.trim() || typeof a.name !== "string" || !a.name.trim() || !["asset", "liability", "equity", "revenue", "expense"].includes(a.type) || typeof a.leaf !== "boolean") || new Set(restoredAccounts.map((a) => a.code)).size !== restoredAccounts.length || restoredAccounts.some((a) => a.parent && !restoredAccounts.some((p) => p.code === a.parent && !p.leaf))) throw new Error("دليل الحسابات المحلي غير صالح. أوقفنا الكتابة لحماية البيانات.");
+          const restoredCompany = snapshot.company ?? { ...COMPANY, activity: "تجارة عامة", phone: "", address: "", baseCurrency: "YER" as const, fiscalYearStart: "2026-01-01" };
+          if (!restoredCompany || typeof restoredCompany.name !== "string" || !restoredCompany.name.trim() || typeof restoredCompany.activity !== "string" || !["YER", "SAR", "USD"].includes(restoredCompany.baseCurrency) || typeof restoredCompany.fiscalYearStart !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(restoredCompany.fiscalYearStart) || typeof restoredCompany.branch !== "string" || typeof restoredCompany.phone !== "string" || typeof restoredCompany.address !== "string" || typeof restoredCompany.user !== "string" || typeof restoredCompany.role !== "string") throw new Error("ملف الشركة المحلي غير صالح. أوقفنا الكتابة لحماية البيانات.");
+          setCompany(restoredCompany);
           registerAccounts(restoredAccounts);
           setAccounts(restoredAccounts);
           setEntries(snapshot.entries);
@@ -142,11 +148,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Persist changes locally. Cloud services are deliberately not involved.
   useEffect(() => {
     if (!storageReady || storageError) return;
-    void writeLocalSnapshot({ schemaVersion: 2, entries, rates, displayCur, accounts })
+    void writeLocalSnapshot({ schemaVersion: 3, entries, rates, displayCur, accounts, company })
       .catch((error: unknown) => {
         setStorageError(error instanceof Error ? error.message : "تعذر حفظ البيانات محلياً.");
       });
-  }, [entries, rates, displayCur, accounts, storageReady, storageError]);
+  }, [entries, rates, displayCur, accounts, company, storageReady, storageError]);
 
   const alerts = useMemo(() => buildAlerts(entries), [entries]);
 
@@ -163,6 +169,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (base: number, dec?: number) => fmtMoney(base / rates[displayCur], displayCur, dec),
     [rates, displayCur],
   );
+
+  const updateCompany: Ctx["updateCompany"] = useCallback((next) => {
+    if (!next.name.trim()) return { ok: false, error: "اسم الشركة مطلوب." };
+    if (!next.activity.trim()) return { ok: false, error: "النشاط التجاري مطلوب." };
+    if (!["YER", "SAR", "USD"].includes(next.baseCurrency)) return { ok: false, error: "العملة الأساسية غير مدعومة." };
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(next.fiscalYearStart) || !Number.isFinite(Date.parse(next.fiscalYearStart + "T00:00:00Z")) || new Date(next.fiscalYearStart + "T00:00:00Z").toISOString().slice(0,10) !== next.fiscalYearStart) return { ok: false, error: "تاريخ بداية السنة المالية غير صالح." };
+    setCompany({ ...next, name: next.name.trim(), activity: next.activity.trim(), branch: next.branch.trim(), phone: next.phone.trim(), address: next.address.trim(), user: next.user.trim(), role: next.role.trim() });
+    return { ok: true };
+  }, []);
 
   const addAccount: Ctx["addAccount"] = useCallback((account) => {
     if (!/^\d{1,12}$/.test(account.code)) return { ok: false, error: "رمز الحساب يجب أن يتكون من أرقام فقط (حتى 12 رقماً)." };
@@ -194,7 +209,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const entry: JEntry = {
       id: nextId(entries), no: nextNo(entries, prefix), date: inp.date, desc: inp.desc.trim(),
       type: inp.type, cur: inp.cur, rate: inp.rate, lines, status: mode === "post" ? "posted" : "draft",
-      auto: inp.auto, user: COMPANY.user, reverses: inp.reverses,
+      auto: inp.auto, user: company.user || COMPANY.user, reverses: inp.reverses,
     };
     setEntries((es) => [...es, entry]);
     return { ok: true, errors: [], entry };
@@ -273,7 +288,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [palette, modals.length, assistant, mobileNav, openModal, closeModal]);
 
   const value: Ctx = {
-    entries, accounts, addAccount, updateAccount, rates, setRate, displayCur, setDisplayCur, money, alerts, readAlerts, markAlertsRead,
+    entries, accounts, addAccount, updateAccount, company, updateCompany, rates, setRate, displayCur, setDisplayCur, money, alerts, readAlerts, markAlertsRead,
     submitEntry, postDraft, reverseEntry, toast, toasts, dismissToast,
     modals, openModal, closeModal, closeAllModals,
     sidebarCollapsed: collapsed, toggleSidebar: () => setCollapsed((v) => !v),
