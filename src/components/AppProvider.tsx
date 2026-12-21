@@ -170,6 +170,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (accounts.some((a) => a.code === account.code)) return { ok: false, error: "رمز الحساب مستخدم بالفعل." };
     const parent = accounts.find((a) => a.code === account.parent);
     if (!parent || parent.leaf) return { ok: false, error: "اختر حساباً رئيسياً صالحاً." };
+    if (parent.type !== account.type) return { ok: false, error: "يجب أن تتطابق طبيعة الحساب الفرعي مع حسابه الرئيسي." };
     const next = [...accounts.map((a) => a.code === parent.code ? { ...a, leaf: false } : a), { ...account, name: account.name.trim(), leaf: true }];
     setAccounts(next); registerAccounts(next);
     return { ok: true };
