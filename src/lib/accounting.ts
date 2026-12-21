@@ -162,9 +162,12 @@ export interface EntryInput {
 
 export function validateEntry(inp: EntryInput, mode: "post" | "draft"): string[] {
   const errs: string[] = [];
-  if (!inp.date) errs.push("يرجى تحديد تاريخ القيد.");
+  const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(inp.date) &&
+    Number.isFinite(Date.parse(`${inp.date}T00:00:00Z`)) &&
+    new Date(`${inp.date}T00:00:00Z`).toISOString().slice(0, 10) === inp.date;
+  if (!validDate) errs.push("تاريخ القيد غير صالح. استخدم تاريخاً صحيحاً بصيغة سنة-شهر-يوم.");
   if (!inp.desc.trim()) errs.push("يرجى كتابة بيان القيد.");
-  if (!(inp.rate > 0)) errs.push("سعر الصرف غير صالح.");
+  if (!Number.isFinite(inp.rate) || inp.rate <= 0) errs.push("سعر الصرف غير صالح.");
   const lines = inp.lines.filter((l) => l.acc || l.dr || l.cr);
   if (lines.length < 2) errs.push("القيد يجب أن يحتوي على سطرين على الأقل.");
   lines.forEach((l, i) => {
@@ -176,9 +179,17 @@ export function validateEntry(inp: EntryInput, mode: "post" | "draft"): string[]
       if ((a.role === "ar" || a.role === "ap") && !l.party)
         errs.push(`السطر ${n}: يجب تحديد ${a.role === "ar" ? "العميل" : "المورد"} لهذا الحساب.`);
     }
+    if (!Number.isFinite(l.dr) || !Number.isFinite(l.cr)) {
+      errs.push(`السطر ${n}: المبلغ يجب أن يكون رقماً صالحاً ومحدوداً.`);
+      return;
+    }
     if (l.dr > 0 && l.cr > 0) errs.push(`السطر ${n}: لا يجوز إدخال مدين ودائن في نفس السطر.`);
     if (l.dr < 0 || l.cr < 0) errs.push(`السطر ${n}: لا يجوز إدخال مبلغ سالب.`);
     if (!(l.dr > 0) && !(l.cr > 0)) errs.push(`السطر ${n}: أدخل مبلغاً مديناً أو دائناً.`);
+    if (a?.role === "ar" && l.party && !PARTIES.some((p) => p.id === l.party && p.kind === "customer"))
+      errs.push(`السطر ${n}: الطرف المحدد ليس عميلاً مسجلاً.`);
+    if (a?.role === "ap" && l.party && !PARTIES.some((p) => p.id === l.party && p.kind === "supplier"))
+      errs.push(`السطر ${n}: الطرف المحدد ليس مورداً مسجلاً.`);
   });
   if (mode === "post") {
     const t = entryTotals(lines);
