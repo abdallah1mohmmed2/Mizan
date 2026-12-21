@@ -86,9 +86,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .then((snapshot) => {
         if (!active) return;
         if (snapshot !== null) {
+          const ids = new Set<string>();
+          const numbers = new Set<string>();
+          const entriesValid = Array.isArray(snapshot.entries) && snapshot.entries.every((entry) => {
+            if (!entry || typeof entry.id !== "string" || !entry.id ||
+              typeof entry.no !== "string" || !entry.no ||
+              typeof entry.date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(entry.date) ||
+              !Number.isFinite(Date.parse(`${entry.date}T00:00:00Z`)) ||
+              new Date(`${entry.date}T00:00:00Z`).toISOString().slice(0, 10) !== entry.date ||
+              typeof entry.desc !== "string" || !entry.desc.trim() ||
+              !["YER", "SAR", "USD"].includes(entry.cur) ||
+              !Number.isFinite(entry.rate) || entry.rate <= 0 ||
+              !["posted", "draft"].includes(entry.status) ||
+              !Array.isArray(entry.lines) || entry.lines.length < 2 ||
+              entry.lines.some((line) => !line || typeof line.acc !== "string" ||
+                !Number.isFinite(line.dr) || !Number.isFinite(line.cr) ||
+                line.dr < 0 || line.cr < 0 || (line.dr > 0 && line.cr > 0))) return false;
+            if (ids.has(entry.id) || numbers.has(entry.no)) return false;
+            ids.add(entry.id);
+            numbers.add(entry.no);
+            return true;
+          });
           const valid =
             snapshot.schemaVersion === 1 &&
-            Array.isArray(snapshot.entries) &&
+            entriesValid &&
             snapshot.rates &&
             Number.isFinite(snapshot.rates.YER) && snapshot.rates.YER > 0 &&
             Number.isFinite(snapshot.rates.SAR) && snapshot.rates.SAR > 0 &&
