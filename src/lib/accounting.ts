@@ -193,6 +193,8 @@ export function validateEntry(inp: EntryInput, mode: "post" | "draft"): string[]
   });
   if (mode === "post") {
     const t = entryTotals(lines);
+    if (!Number.isFinite(t.dr) || !Number.isFinite(t.cr) || !Number.isFinite(t.diff))
+      errs.push("إجمالي القيد يتجاوز النطاق الرقمي المسموح.");
     if (t.dr <= 0) errs.push("إجمالي القيد يجب أن يكون أكبر من صفر.");
     if (Math.abs(t.diff) >= 0.005)
       errs.push(`القيد غير متوازن: المدين ${t.dr.toLocaleString("en-US")} والدائن ${t.cr.toLocaleString("en-US")} (الفرق ${Math.abs(t.diff).toLocaleString("en-US")}). لا يمكن ترحيل قيد غير متوازن.`);
