@@ -12,7 +12,8 @@ const STORE_NAME = "app-state";
 const SNAPSHOT_KEY = "primary";
 
 export interface LocalSnapshot {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
+  accounts?: import("@/lib/demo-data").Account[];
   entries: JEntry[];
   rates: Record<CurCode, number>;
   displayCur: CurCode;
