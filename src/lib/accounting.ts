@@ -162,7 +162,7 @@ export interface EntryInput {
 
 export function validateEntry(inp: EntryInput, mode: "post" | "draft"): string[] {
   const errs: string[] = [];
-  const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(inp.date) &&
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(inp.date) &&
     Number.isFinite(Date.parse(`${inp.date}T00:00:00Z`)) &&
     new Date(`${inp.date}T00:00:00Z`).toISOString().slice(0, 10) === inp.date;
   if (!validDate) errs.push("تاريخ القيد غير صالح. استخدم تاريخاً صحيحاً بصيغة سنة-شهر-يوم.");
