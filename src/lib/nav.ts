@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, BookOpen, ListTree, Receipt, Landmark, Users, ShoppingCart,
+  LayoutDashboard, BookOpen, ListTree, Receipt, Landmark, Users, ShoppingCart, Building,
   ShoppingBag, Undo2, Warehouse, Barcode, UserCog, Building2, Coins, BarChart3, Network,
   ShieldCheck, DatabaseBackup, Bot, ScrollText, GitBranch, Banknote, type LucideIcon,
 } from "lucide-react";
