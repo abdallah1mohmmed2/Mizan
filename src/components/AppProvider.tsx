@@ -3,11 +3,11 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode,
 } from "react";
-import { COMPANY, DEFAULT_RATES, SEED_ENTRIES, type JEntry } from "@/lib/demo-data";
+import { ACCOUNTS, COMPANY, DEFAULT_RATES, SEED_ENTRIES, type Account, type JEntry } from "@/lib/demo-data";
 import { fmtMoney, type CurCode } from "@/lib/format";
 import { readLocalSnapshot, writeLocalSnapshot } from "@/lib/local-store";
 import {
-  buildAlerts, nextId, nextNo, TYPE_PREFIX, validateEntry, type AppAlert, type EntryInput,
+  buildAlerts, nextId, nextNo, TYPE_PREFIX, validateEntry, registerAccounts, type AppAlert, type EntryInput,
 } from "@/lib/accounting";
 
 export type ModalState =
@@ -24,6 +24,9 @@ export interface Toast { id: number; kind: "success" | "error" | "warn" | "info"
 
 interface Ctx {
   entries: JEntry[];
+  accounts: Account[];
+  addAccount: (account: Account) => { ok: boolean; error?: string };
+  updateAccount: (code: string, patch: Pick<Account, "name" | "type">) => { ok: boolean; error?: string };
   rates: Record<CurCode, number>;
   setRate: (c: CurCode, v: number) => void;
   displayCur: CurCode;
@@ -66,6 +69,7 @@ export const useApp = () => {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<JEntry[]>(SEED_ENTRIES);
+  const [accounts, setAccounts] = useState<Account[]>(ACCOUNTS);
   const [rates, setRates] = useState(DEFAULT_RATES);
   const [displayCur, setDisplayCur] = useState<CurCode>("YER");
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -108,7 +112,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return true;
           });
           const valid =
-            snapshot.schemaVersion === 1 &&
+            (snapshot.schemaVersion === 1 || snapshot.schemaVersion === 2) &&
             entriesValid &&
             snapshot.rates &&
             Number.isFinite(snapshot.rates.YER) && snapshot.rates.YER > 0 &&
@@ -116,6 +120,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
             Number.isFinite(snapshot.rates.USD) && snapshot.rates.USD > 0 &&
             ["YER", "SAR", "USD"].includes(snapshot.displayCur);
           if (!valid) throw new Error("نسخة البيانات المحلية غير صالحة أو من إصدار غير مدعوم. أوقفنا الكتابة لحماية بياناتك.");
+          const restoredAccounts = snapshot.accounts ?? ACCOUNTS;
+          if (!Array.isArray(restoredAccounts) || restoredAccounts.some((a) => !a || typeof a.code !== "string" || !a.code.trim() || typeof a.name !== "string" || !a.name.trim() || !["asset", "liability", "equity", "revenue", "expense"].includes(a.type) || typeof a.leaf !== "boolean") || new Set(restoredAccounts.map((a) => a.code)).size !== restoredAccounts.length || restoredAccounts.some((a) => a.parent && !restoredAccounts.some((p) => p.code === a.parent && !p.leaf))) throw new Error("دليل الحسابات المحلي غير صالح. أوقفنا الكتابة لحماية البيانات.");
+          registerAccounts(restoredAccounts);
+          setAccounts(restoredAccounts);
           setEntries(snapshot.entries);
           setRates(snapshot.rates);
           setDisplayCur(snapshot.displayCur);
@@ -134,11 +142,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Persist changes locally. Cloud services are deliberately not involved.
   useEffect(() => {
     if (!storageReady || storageError) return;
-    void writeLocalSnapshot({ schemaVersion: 1, entries, rates, displayCur })
+    void writeLocalSnapshot({ schemaVersion: 2, entries, rates, displayCur, accounts })
       .catch((error: unknown) => {
         setStorageError(error instanceof Error ? error.message : "تعذر حفظ البيانات محلياً.");
       });
-  }, [entries, rates, displayCur, storageReady, storageError]);
+  }, [entries, rates, displayCur, accounts, storageReady, storageError]);
 
   const alerts = useMemo(() => buildAlerts(entries), [entries]);
 
@@ -155,6 +163,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (base: number, dec?: number) => fmtMoney(base / rates[displayCur], displayCur, dec),
     [rates, displayCur],
   );
+
+  const addAccount: Ctx["addAccount"] = useCallback((account) => {
+    if (!/^\\d{1,12}$/.test(account.code)) return { ok: false, error: "رمز الحساب يجب أن يتكون من أرقام فقط (حتى 12 رقماً)." };
+    if (!account.name.trim()) return { ok: false, error: "اسم الحساب مطلوب." };
+    if (accounts.some((a) => a.code === account.code)) return { ok: false, error: "رمز الحساب مستخدم بالفعل." };
+    const parent = accounts.find((a) => a.code === account.parent);
+    if (!parent || parent.leaf) return { ok: false, error: "اختر حساباً رئيسياً صالحاً." };
+    const next = [...accounts.map((a) => a.code === parent.code ? { ...a, leaf: false } : a), { ...account, name: account.name.trim(), leaf: true }];
+    setAccounts(next); registerAccounts(next);
+    return { ok: true };
+  }, [accounts]);
+
+  const updateAccount: Ctx["updateAccount"] = useCallback((code, patch) => {
+    const current = accounts.find((a) => a.code === code);
+    if (!current) return { ok: false, error: "الحساب غير موجود." };
+    if (entries.some((e) => e.lines.some((line) => line.acc === code)) && patch.type !== current.type) return { ok: false, error: "لا يمكن تغيير طبيعة حساب مرتبط بحركات محاسبية." };
+    if (!patch.name.trim()) return { ok: false, error: "اسم الحساب مطلوب." };
+    const next = accounts.map((a) => a.code === code ? { ...a, name: patch.name.trim(), type: patch.type } : a);
+    setAccounts(next); registerAccounts(next);
+    return { ok: true };
+  }, [accounts, entries]);
 
   const submitEntry: Ctx["submitEntry"] = useCallback((inp, mode) => {
     const errors = validateEntry(inp, mode);
@@ -243,7 +272,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [palette, modals.length, assistant, mobileNav, openModal, closeModal]);
 
   const value: Ctx = {
-    entries, rates, setRate, displayCur, setDisplayCur, money, alerts, readAlerts, markAlertsRead,
+    entries, accounts, addAccount, updateAccount, rates, setRate, displayCur, setDisplayCur, money, alerts, readAlerts, markAlertsRead,
     submitEntry, postDraft, reverseEntry, toast, toasts, dismissToast,
     modals, openModal, closeModal, closeAllModals,
     sidebarCollapsed: collapsed, toggleSidebar: () => setCollapsed((v) => !v),
