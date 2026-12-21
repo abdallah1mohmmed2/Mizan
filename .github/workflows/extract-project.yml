@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "mizan-smart-erp-local-first-v1.zip"
+      - ".github/workflows/extract-project.yml"
 
 permissions:
   contents: write
