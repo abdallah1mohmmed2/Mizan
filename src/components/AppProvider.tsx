@@ -165,7 +165,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const addAccount: Ctx["addAccount"] = useCallback((account) => {
-    if (!/^\\d{1,12}$/.test(account.code)) return { ok: false, error: "رمز الحساب يجب أن يتكون من أرقام فقط (حتى 12 رقماً)." };
+    if (!/^\d{1,12}$/.test(account.code)) return { ok: false, error: "رمز الحساب يجب أن يتكون من أرقام فقط (حتى 12 رقماً)." };
     if (!account.name.trim()) return { ok: false, error: "اسم الحساب مطلوب." };
     if (accounts.some((a) => a.code === account.code)) return { ok: false, error: "رمز الحساب مستخدم بالفعل." };
     const parent = accounts.find((a) => a.code === account.parent);
