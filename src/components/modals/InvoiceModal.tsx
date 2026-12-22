@@ -46,9 +46,10 @@ export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
     if (!valid.length) errs.push("أضف صنفاً واحداً على الأقل.");
     const requestedByItem = new Map<string, number>();
     valid.forEach((l, i) => {
-      const it = availableItems.find((x) => x.code === l.item)!;
-      if (!(Number(l.qty) > 0)) errs.push(`السطر ${i + 1}: الكمية يجب أن تكون أكبر من صفر.`);
-      if (!(Number(l.price) > 0)) errs.push(`السطر ${i + 1}: السعر يجب أن يكون أكبر من صفر.`);
+      const it = availableItems.find((x) => x.code === l.item);
+      if (!it) { errs.push(`السطر ${i + 1}: الصنف المحدد غير موجود أو غير نشط.`); return; }
+      if (!(Number(l.qty) > 0) || !Number.isFinite(Number(l.qty))) errs.push(`السطر ${i + 1}: الكمية يجب أن تكون أكبر من صفر.`);
+      if (!(Number(l.price) > 0) || !Number.isFinite(Number(l.price))) errs.push(`السطر ${i + 1}: السعر يجب أن يكون أكبر من صفر.`);
       if (Number.isFinite(Number(l.qty)) && Number(l.qty) > 0) requestedByItem.set(it.code, (requestedByItem.get(it.code) ?? 0) + Number(l.qty));
     });
     if (sale) for (const [code, quantity] of requestedByItem) {
@@ -65,8 +66,6 @@ export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
     if (overLimit && !override) errs.push("هذه الفاتورة تتجاوز حد الائتمان للعميل. أكّد التجاوز بصلاحية المدير للمتابعة.");
     if (errs.length) { setErrors(errs); return; }
 
-    const t = round2(total);
-    const c = round2(cogs);
     const partyId = pay === "credit" ? party : undefined;
     const name = p?.name ?? (sale ? "عميل نقدي" : "مورد نقدي");
     const documentLines: SourceDocumentLine[] = valid.map((line) => {
@@ -79,6 +78,8 @@ export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
         ...(sale ? { costTotal: round2(quantity * item.cost) } : {}),
       };
     });
+    const t = round2(documentLines.reduce((sum, line) => sum + line.lineTotal, 0));
+    const c = round2(documentLines.reduce((sum, line) => sum + (line.costTotal ?? 0), 0));
     const lns = sale
       ? [
           pay === "cash" ? { acc: cash, dr: t, cr: 0 } : { acc: "1121", dr: t, cr: 0, party: partyId },
