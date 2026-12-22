@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, BookOpen, ListTree, Receipt, Landmark, Users, ShoppingCart, Building,
+  LayoutDashboard, BookOpen, ListTree, Receipt, Landmark, Users, ShoppingCart, Building, Scale,
   ShoppingBag, Undo2, Warehouse, Barcode, UserCog, Building2, Coins, BarChart3, Network,
   ShieldCheck, DatabaseBackup, Bot, ScrollText, GitBranch, Banknote, type LucideIcon,
 } from "lucide-react";
@@ -25,7 +25,7 @@ export const NAV: NavGroup[] = [
   {
     title: "المحاسبة العامة",
     items: [
-      { slug: "accounts", title: "دليل الحسابات", icon: ListTree, ready: true, desc: "شجرة حسابات متعددة المستويات مع طبيعة الحساب والعملة وحسابات التحكم.", features: ["إضافة وتعديل الحسابات الرئيسية والفرعية", "ربط الحسابات بمراكز التكلفة", "منع حذف حساب عليه حركة"], phase: "المرحلة 2" },
+      { slug: "opening-balances", title: "الأرصدة الافتتاحية", icon: Scale, ready: true, desc: "إدخال أرصدة الحسابات والعملاء والموردين بتاريخ افتتاح محدد وترحيلها بقيد متوازن.", features: ["دعم العملات المتعددة", "منع تكرار القيد الافتتاحي", "التحقق من توازن المدين والدائن"], phase: "المرحلة 2" },\n      { slug: "accounts", title: "دليل الحسابات", icon: ListTree, ready: true, desc: "شجرة حسابات متعددة المستويات مع طبيعة الحساب والعملة وحسابات التحكم.", features: ["إضافة وتعديل الحسابات الرئيسية والفرعية", "ربط الحسابات بمراكز التكلفة", "منع حذف حساب عليه حركة"], phase: "المرحلة 2" },
       { slug: "journal", title: "القيود اليومية", icon: BookOpen, ready: true, desc: "عرض كل القيود المرحّلة والمسودات مع الفرز والتصفية والتصدير.", features: [], phase: "المرحلة 1 (عرض مبدئي)" },
       { slug: "vouchers", title: "سندات القبض والصرف", icon: Receipt, desc: "إدارة سندات القبض والصرف النقدية والبنكية مع الطباعة.", features: ["سندات متعددة العملات", "ربط السند بفاتورة أو عميل/مورد", "طباعة A4 وحرارية"], phase: "المرحلة 2" },
       { slug: "cash-banks", title: "الصناديق والبنوك", icon: Landmark, desc: "كشوفات الصناديق والحسابات البنكية، التحويلات والتسوية البنكية.", features: ["تحويل بين الصناديق والبنوك", "التسوية البنكية", "أرصدة بالعملة الأصلية والأساسية"], phase: "المرحلة 2" },
