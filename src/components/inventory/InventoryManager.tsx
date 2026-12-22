@@ -108,10 +108,13 @@ export function InventoryManager({ mode }: { mode: Mode }) {
   const saveTransfer = () => {
     const item = items.find((candidate) => candidate.code === stockItemCode);
     const quantity = Number(transferQty);
-    if (!item || !Number.isFinite(quantity) || quantity <= 0 || item.cost <= 0 || !transferFrom || !transferTo || transferFrom === transferTo) {
-      toast("error", "بيانات التحويل غير مكتملة", "اختر صنفاً بتكلفة ومستودعين مختلفين وكمية موجبة."); return;
+    const sourceWarehouse = warehouses.find((warehouse) => warehouse.id === transferFrom && warehouse.active);
+    const destinationWarehouse = warehouses.find((warehouse) => warehouse.id === transferTo && warehouse.active);
+    if (!item || !Number.isFinite(quantity) || quantity <= 0 || item.cost <= 0 ||
+        !sourceWarehouse || !destinationWarehouse || transferFrom === transferTo) {
+      toast("error", "بيانات التحويل غير مكتملة", "اختر صنفاً بتكلفة ومستودعين نشطين ومختلفين وكمية موجبة."); return;
     }
-    const available = itemWarehouseBalance(entries, items, warehouses, item.code, transferFrom);
+    const available = itemWarehouseBalance(entries, items, warehouses, item.code, sourceWarehouse.id);
     if (quantity > available) { toast("error", "الرصيد غير كافٍ", "كمية التحويل أكبر من رصيد المستودع المصدر."); return; }
     const value = Math.round(quantity * item.cost * 100) / 100;
     const result = submitEntry({
