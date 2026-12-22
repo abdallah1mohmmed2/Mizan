@@ -29,7 +29,6 @@ export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
   const cashAccounts = accounts.filter((account) => account.leaf && (account.role === "cash" || account.role === "bank") && (!account.cur || account.cur === "YER"));
   const bal = useMemo(() => partyBalances(entries, sale ? "customer" : "supplier"), [entries, sale]);
   const total = lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
-  const cogs = lines.reduce((s, l) => s + (Number(l.qty) || 0) * (items.find((i) => i.code === l.item)?.cost ?? 0), 0);
   const p = availableParties.find((x) => x.id === party);
   const newBal = (bal.get(party) ?? 0) + total;
   const overLimit = sale && pay === "credit" && !!p?.limit && newBal > p.limit;
