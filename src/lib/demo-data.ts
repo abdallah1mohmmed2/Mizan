@@ -18,6 +18,18 @@ export const COMPANY = {
   role: "محاسب رئيسي",
 };
 
+export interface CompanyProfile {
+  name: string;
+  activity: string;
+  phone: string;
+  address: string;
+  baseCurrency: CurCode;
+  fiscalYearStart: string;
+  branch: string;
+  user: string;
+  role: string;
+}
+
 export type AccType = "asset" | "liability" | "equity" | "revenue" | "expense";
 export type AccRole =
   | "cash" | "bank" | "ar" | "ap" | "inventory" | "cogs" | "sales" | "salesReturn" | "fxGain" | "fxLoss";
