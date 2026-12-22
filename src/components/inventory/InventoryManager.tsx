@@ -46,8 +46,8 @@ export function InventoryManager({ mode }: { mode: Mode }) {
   const saveStockAdjustment = () => {
     const item = items.find((candidate) => candidate.code === stockItemCode);
     const quantity = Number(stockQty);
-    if (!item || !Number.isFinite(quantity) || quantity <= 0 || !warehouses.some((warehouse) => warehouse.id === stockWarehouseId && warehouse.active)) {
-      toast("error", "بيانات التسوية غير مكتملة", "اختر الصنف والمستودع وأدخل كمية موجبة."); return;
+    if (!item || !Number.isFinite(quantity) || quantity <= 0 || item.cost <= 0 || !warehouses.some((warehouse) => warehouse.id === stockWarehouseId && warehouse.active)) {
+      toast("error", "بيانات التسوية غير مكتملة", "اختر الصنف والمستودع وأدخل كمية موجبة وتأكد من وجود تكلفة للوحدة."); return;
     }
     const available = itemWarehouseBalance(entries, items, warehouses, item.code, stockWarehouseId);
     if (stockAction === "stockOut" && quantity > available) {
@@ -75,8 +75,8 @@ export function InventoryManager({ mode }: { mode: Mode }) {
   const saveTransfer = () => {
     const item = items.find((candidate) => candidate.code === stockItemCode);
     const quantity = Number(transferQty);
-    if (!item || !Number.isFinite(quantity) || quantity <= 0 || !transferFrom || !transferTo || transferFrom === transferTo) {
-      toast("error", "بيانات التحويل غير مكتملة", "اختر صنفاً ومستودعين مختلفين وكمية موجبة."); return;
+    if (!item || !Number.isFinite(quantity) || quantity <= 0 || item.cost <= 0 || !transferFrom || !transferTo || transferFrom === transferTo) {
+      toast("error", "بيانات التحويل غير مكتملة", "اختر صنفاً بتكلفة ومستودعين مختلفين وكمية موجبة."); return;
     }
     const available = itemWarehouseBalance(entries, items, warehouses, item.code, transferFrom);
     if (quantity > available) { toast("error", "الرصيد غير كافٍ", "كمية التحويل أكبر من رصيد المستودع المصدر."); return; }
