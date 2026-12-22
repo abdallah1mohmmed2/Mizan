@@ -245,6 +245,39 @@ export function nextId(es: JEntry[]): string {
 }
 
 
+export type EntryBuildResult =
+  | { ok: true; entry: JEntry }
+  | { ok: false; errors: string[] };
+
+/** Build one entry against the latest ledger snapshot; callers append synchronously. */
+export function buildEntry(entries: JEntry[], inp: EntryInput, mode: "post" | "draft", user: string): EntryBuildResult {
+  const errors = validateEntry(inp, mode);
+  const openingKey = inp.type === "opening" ? (inp.openingKey ?? `opening:${inp.date}:${inp.cur}`) : inp.openingKey;
+  if (openingKey && entries.some((entry) => entry.type === "opening" && entry.openingKey === openingKey)) {
+    errors.push("يوجد قيد افتتاحي مسجل بالفعل لهذا التاريخ وهذه العملة. افتح القيد الموجود بدلاً من تكراره.");
+  }
+  if (errors.length) return { ok: false, errors };
+  return {
+    ok: true,
+    entry: {
+      id: nextId(entries),
+      no: nextNo(entries, TYPE_PREFIX[inp.type]),
+      date: inp.date,
+      desc: inp.desc.trim(),
+      type: inp.type,
+      cur: inp.cur,
+      rate: inp.rate,
+      lines: inp.lines.filter((line) => line.acc),
+      status: mode === "post" ? "posted" : "draft",
+      auto: inp.auto,
+      user,
+      reverses: inp.reverses,
+      openingKey,
+      document: inp.document,
+    },
+  };
+}
+
 export type ReversalBuildResult =
   | { ok: true; entry: JEntry }
   | { ok: false; error: string };

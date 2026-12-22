@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { JEntry, JLine, SourceDocument } from "@/lib/demo-data";
-import { accountBalance, buildAlerts, buildReversalEntry, entryTotals, partyBalances, rangeFor, validateEntry } from "@/lib/accounting";
+import { accountBalance, buildAlerts, buildEntry, buildReversalEntry, entryTotals, partyBalances, rangeFor, validateEntry } from "@/lib/accounting";
 import { buildStockOpeningEntry, itemTotalBalance, itemWarehouseBalance } from "@/lib/inventory";
 
 const warehouse = { id: "WH-TEST", name: "مستودع الاختبار", location: "", active: true };
@@ -235,4 +235,26 @@ test("إنشاء رصيد صنف افتتاحي ينتج مستند حركة و�
   assert.equal(opening.document?.lines[0].lineTotal, 76.5);
   assert.equal(entryTotals(opening.lines).diff, 0);
   assert.equal(validateEntry(opening, "post").length, 0);
+});
+
+
+test("إنشاء قيدين متتابعين من أحدث لقطة لا يكرر المعرّف أو الرقم", () => {
+  const input = {
+    date: "2026-02-10", desc: "قيد متتابع", type: "journal" as const,
+    cur: "YER" as const, rate: 1, auto: false,
+    lines: [{ acc: "1101", dr: 100, cr: 0 }, { acc: "3101", dr: 0, cr: 100 }],
+  };
+  let latest: JEntry[] = [];
+  const first = buildEntry(latest, input, "post", "test");
+  assert.equal(first.ok, true);
+  if (!first.ok) return;
+  latest = [...latest, first.entry];
+  const second = buildEntry(latest, input, "post", "test");
+  assert.equal(second.ok, true);
+  if (!second.ok) return;
+  latest = [...latest, second.entry];
+  assert.equal(new Set(latest.map((entry) => entry.id)).size, 2);
+  assert.equal(new Set(latest.map((entry) => entry.no)).size, 2);
+  assert.deepEqual(latest.map((entry) => entry.id), ["E00001", "E00002"]);
+  assert.deepEqual(latest.map((entry) => entry.no), ["JV-00001", "JV-00002"]);
 });

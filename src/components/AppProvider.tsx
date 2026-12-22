@@ -7,7 +7,7 @@ import { ACCOUNTS, COMPANY, DEFAULT_RATES, DEFAULT_WAREHOUSES, type Account, typ
 import { fmtMoney, localISODate, type CurCode } from "@/lib/format";
 import { readLocalSnapshot, writeLocalSnapshot } from "@/lib/local-store";
 import {
-  buildAlerts, buildReversalEntry, nextId, nextNo, TYPE_PREFIX, validateEntry, registerAccounts, registerParties, type AppAlert, type EntryInput,
+  buildAlerts, buildEntry, buildReversalEntry, nextId, nextNo, TYPE_PREFIX, validateEntry, registerAccounts, registerParties, type AppAlert, type EntryInput,
 } from "@/lib/accounting";
 
 export type ModalState =
@@ -79,7 +79,7 @@ export const useApp = () => {
 };
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [entries, setEntries] = useState<JEntry[]>([]);
+  const [entries, setEntries] = useState<JEntry[]>([]);\n  // Synchronous ledger snapshot: React state updates are deferred, but numbering must not be.\n  const entriesRef = useRef<JEntry[]>([]);\n  const commitEntries = useCallback((next: JEntry[]) => { entriesRef.current = next; setEntries(next); }, []);
   const [accounts, setAccounts] = useState<Account[]>(ACCOUNTS);
   const [parties, setParties] = useState<Party[]>([]);
   const [items, setItems] = useState<Item[]>([]);
@@ -154,7 +154,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (!Array.isArray(restoredWarehouses) || restoredWarehouses.length === 0 || restoredWarehouses.some((warehouse) => !warehouse || typeof warehouse.id !== "string" || !warehouse.id.trim() || typeof warehouse.name !== "string" || !warehouse.name.trim() || typeof warehouse.location !== "string" || typeof warehouse.active !== "boolean") || new Set(restoredWarehouses.map((warehouse) => warehouse.id)).size !== restoredWarehouses.length) throw new Error("قائمة المستودعات المحلية غير صالحة. أوقفنا الكتابة لحماية البيانات.");
           setItems(restoredItems);
           setWarehouses(restoredWarehouses);
-          setEntries(snapshot.entries.map((entry) => entry.document && (entry.document.kind === "sale" || entry.document.kind === "purchase") && !entry.document.warehouseId ? { ...entry, document: { ...entry.document, warehouseId: restoredWarehouses[0].id } } : entry));
+          commitEntries(snapshot.entries.map((entry) => entry.document && (entry.document.kind === "sale" || entry.document.kind === "purchase") && !entry.document.warehouseId ? { ...entry, document: { ...entry.document, warehouseId: restoredWarehouses[0].id } } : entry));
           setRates(snapshot.rates);
           setDisplayCur(snapshot.displayCur);
         } else {
@@ -203,7 +203,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateCompany: Ctx["updateCompany"] = useCallback((next) => {
     if (!next.name.trim()) return { ok: false, error: "اسم الشركة مطلوب." };
     if (!next.activity.trim()) return { ok: false, error: "النشاط التجاري مطلوب." };
-    if (!["YER", "SAR", "USD"].includes(next.baseCurrency)) return { ok: false, error: "العملة الأساسية غير مدعومة." };
+    if (!["YER", "SAR", "USD"].includes(next.baseCurrency)) return { ok: false, error: "العملة الأساسية غير مدعومة." };\n    if (next.baseCurrency !== company.baseCurrency) return { ok: false, error: "تغيير العملة الأساسية غير متاح حالياً؛ محرك الأستاذ والتقارير ما زال يعتمد الريال اليمني. لن نغيّر تصنيف الأرصدة أو القيود القديمة قبل تنفيذ ترحيل محاسبي كامل للعملة." };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(next.fiscalYearStart) || !Number.isFinite(Date.parse(next.fiscalYearStart + "T00:00:00Z")) || new Date(next.fiscalYearStart + "T00:00:00Z").toISOString().slice(0,10) !== next.fiscalYearStart) return { ok: false, error: "تاريخ بداية السنة المالية غير صالح." };
     setCompany({ ...next, name: next.name.trim(), activity: next.activity.trim(), branch: next.branch.trim(), phone: next.phone.trim(), address: next.address.trim(), user: next.user.trim(), role: next.role.trim() });
     return { ok: true };
@@ -245,10 +245,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       const errors = validateEntry(openingEntry, "post");
       const openingKey = openingEntry.openingKey ?? `opening:${openingEntry.date}:${openingEntry.cur}`;
-      if (entries.some((entry) => entry.type === "opening" && entry.openingKey === openingKey)) errors.push("يوجد قيد افتتاحي مسجل بالفعل لهذا الصنف.");
+      if (entriesRef.current.some((entry) => entry.type === "opening" && entry.openingKey === openingKey)) errors.push("يوجد قيد افتتاحي مسجل بالفعل لهذا الصنف.");
       if (errors.length) return { ok: false, error: errors[0] };
       openingJournal = {
-        id: nextId(entries), no: nextNo(entries, TYPE_PREFIX.opening), date: openingEntry.date,
+        id: nextId(entriesRef.current), no: nextNo(entriesRef.current, TYPE_PREFIX.opening), date: openingEntry.date,
         desc: openingEntry.desc.trim(), type: "opening", cur: openingEntry.cur, rate: openingEntry.rate,
         lines: openingEntry.lines.filter((line) => line.acc), status: "posted", auto: openingEntry.auto,
         user: company.user || COMPANY.user, openingKey, document: openingEntry.document,
@@ -256,9 +256,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     setItems((current) => [...current, { ...item, code, barcode, name: item.name.trim(), unit: item.unit.trim(), sold: 0, prevSold: 0, active: true }]);
-    if (openingJournal) setEntries((current) => [...current, openingJournal!]);
+    if (openingJournal) commitEntries([...entriesRef.current, openingJournal]);
     return { ok: true };
-  }, [items, entries, company.user]);
+  }, [items, company.user, commitEntries]);
 
   const updateItem: Ctx["updateItem"] = useCallback((code, item) => {
     if (!items.some((current) => current.code === code)) return { ok: false, error: "الصنف غير موجود." };
@@ -317,34 +317,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [accounts, entries]);
 
   const submitEntry: Ctx["submitEntry"] = useCallback((inp, mode) => {
-    const errors = validateEntry(inp, mode);
-    const openingKey = inp.type === "opening" ? (inp.openingKey ?? `opening:${inp.date}:${inp.cur}`) : inp.openingKey;
-    if (openingKey && entries.some((entry) => entry.type === "opening" && entry.openingKey === openingKey))
-      errors.push("يوجد قيد افتتاحي مسجل بالفعل لهذا التاريخ وهذه العملة. افتح القيد الموجود بدلاً من تكراره.");
-    if (errors.length) return { ok: false, errors };
-    const lines = inp.lines.filter((l) => l.acc);
-    const prefix = TYPE_PREFIX[inp.type];
-    const entry: JEntry = {
-      id: nextId(entries), no: nextNo(entries, prefix), date: inp.date, desc: inp.desc.trim(),
-      type: inp.type, cur: inp.cur, rate: inp.rate, lines, status: mode === "post" ? "posted" : "draft",
-      auto: inp.auto, user: company.user || COMPANY.user, reverses: inp.reverses, openingKey, document: inp.document,
-    };
-    setEntries((es) => [...es, entry]);
-    return { ok: true, errors: [], entry };
-  }, [entries, company.user]);
+    // Reserve IDs and numbers synchronously; consecutive calls must see the previous append.
+    const current = entriesRef.current;
+    const built = buildEntry(current, inp, mode, company.user || COMPANY.user);
+    if (!built.ok) return { ok: false, errors: built.errors };
+    commitEntries([...current, built.entry]);
+    return { ok: true, errors: [], entry: built.entry };
+  }, [company.user, commitEntries]);
 
   const postDraft = useCallback((id: string) => {
-    const e = entries.find((x) => x.id === id);
+    const current = entriesRef.current;\n    const e = current.find((x) => x.id === id);
     if (!e) return false;
     const errs = validateEntry({ date: e.date, desc: e.desc, type: e.type, cur: e.cur, rate: e.rate, lines: e.lines, auto: e.auto }, "post");
     if (errs.length) { toast("error", "تعذّر ترحيل القيد", errs[0]); return false; }
-    setEntries((es) => es.map((x) => (x.id === id ? { ...x, status: "posted" } : x)));
+    commitEntries(current.map((x) => (x.id === id ? { ...x, status: "posted" } : x)));
     toast("success", "تم ترحيل القيد", `القيد ${e.no} أصبح مرحّلاً ولا يمكن تعديله.`);
     return true;
   }, [entries, toast]);
 
   const reverseEntry = useCallback((id: string, reason?: string) => {
-    const original = entries.find((entry) => entry.id === id);
+    const current = entriesRef.current;\n    const original = current.find((entry) => entry.id === id);
     if (!original) {
       toast("warn", "لا يمكن عكس هذا القيد", "القيد غير موجود.");
       return false;
@@ -355,7 +347,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     reversalLocks.current.add(id);
     const result = buildReversalEntry(
-      original, entries, localISODate(), company.user || COMPANY.user, reason,
+      original, current, localISODate(), company.user || COMPANY.user, reason,
     );
     if (!result.ok) {
       reversalLocks.current.delete(id);
@@ -363,13 +355,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return false;
     }
     const reversal = result.entry;
-    setEntries((current) => [
+    commitEntries([
       ...current.map((entry) => entry.id === id ? { ...entry, reversedBy: reversal.id } : entry),
       reversal,
     ]);
     toast("success", "تم إنشاء القيد العكسي", `${reversal.no} يعكس ${original.no}. القيد الأصلي محفوظ دون تعديل.`);
     return true;
-  }, [entries, toast, company.user]);
+  }, [toast, company.user, commitEntries]);
 
   const openModal = useCallback((m: ModalState) => { setQuickSheet(false); setPalette(false); setModals((s) => [...s, m]); }, []);
   const closeModal = useCallback(() => setModals((s) => s.slice(0, -1)), []);
