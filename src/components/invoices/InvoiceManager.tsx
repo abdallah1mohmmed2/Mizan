@@ -132,7 +132,7 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
       document: {
         kind, partyId, partyName: selectedParty!.name, paidAmount: calculated.paidAmount,
         dueAmount: calculated.due, settlementAccount: calculated.paidAmount > 0 ? settlementAccount : undefined,
-        lines: documentLines,
+        warehouseId, lines: documentLines,
       },
     }, "post");
     if (!result.ok || !result.entry) {
@@ -200,7 +200,7 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
           <p className="max-w-2xl text-xs leading-relaxed text-muted">سيُنشأ قيد متوازن تلقائياً: المبيعات تشمل تكلفة البضاعة، والمشتريات تزيد حساب المخزون، والمدفوع والمتبقي يوزعان على الصندوق/البنك والذمم.</p>
           <button onClick={saveInvoice} disabled={!storageReady || !!storageError} className="inline-flex h-11 items-center gap-2 rounded-lg bg-navy-800 px-5 text-sm font-bold text-white disabled:opacity-50"><Save size={16}/> ترحيل الفاتورة</button>
         </div>
-        <p className="mt-3 rounded-md bg-warn-soft p-3 text-xs leading-relaxed text-warn">تنبيه مرحلي: يتم ترحيل قيمة المخزون محاسبياً مع الفاتورة، لكن كميات بطاقات الأصناف لا تتغير بعد؛ ربط الكميات والمستودعات ينتظر تنفيذ وحدة المخزون.</p>
+        <p className="mt-3 rounded-md bg-navy-50 p-3 text-xs leading-relaxed text-navy-800">تُسجل حركة الكمية في المستودع المحدد، وتُحتسب أرصدة المخزون من الفواتير والمرتجعات والتسويات والتحويلات المرحّلة.</p>
       </section>
 
       <section className="overflow-hidden rounded-xl border border-line bg-white print-flat">
