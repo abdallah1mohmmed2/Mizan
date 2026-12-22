@@ -7,7 +7,7 @@ import { Btn, ErrorList, Field, Modal, inputCls } from "../ui/ui";
 import type { SourceDocumentLine } from "@/lib/demo-data";
 import { itemWarehouseBalance } from "@/lib/inventory";
 import { partyBalances } from "@/lib/accounting";
-import { fmtNum, localISODate, round2 } from "@/lib/format";
+import { CURRENCIES, fmtNum, localISODate, round2 } from "@/lib/format";
 
 interface L { item: string; qty: string; price: string }
 
@@ -107,7 +107,7 @@ export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
     <Modal title={sale ? "فاتورة بيع جديدة" : "فاتورة شراء جديدة"} size="lg" onClose={closeModal}
       subtitle={sale ? "تُولِّد قيد الإيراد وقيد تكلفة البضاعة المباعة تلقائياً" : "تُولِّد قيد المخزون والذمم الدائنة تلقائياً"}
       footer={<>
-        <div className="text-sm font-bold text-navy-900">الإجمالي: <span className="num text-lg">{fmtNum(total)}</span> ر.ي</div>
+        <div className="text-sm font-bold text-navy-900">الإجمالي: <span className="num text-lg">{fmtNum(total)}</span> {CURRENCIES[company.baseCurrency].symbol}</div>
         <div className="flex gap-2"><Btn onClick={closeModal}>إلغاء</Btn><Btn variant="primary" onClick={submit}>إصدار وترحيل</Btn></div>
       </>}>
       <ErrorList errors={errors} />

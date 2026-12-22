@@ -23,7 +23,6 @@ export function CompanySettings() {
   const [migrating, setMigrating] = useState(false);
   const field = (key: keyof CompanyProfile, value: string) => setForm(s => ({ ...s, [key]: value }));
 
-  useEffect(() => { setForm(company); }, [company]);
   useEffect(() => { void managerPasswordConfigured().then(setPasswordReady).catch(() => setPasswordReady(false)); }, []);
 
   const save = () => {

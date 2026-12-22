@@ -186,7 +186,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setStorageReady(true);
       });
     return () => { active = false; };
-  }, []);
+  }, [commitEntries]);
 
   // Persist changes locally. Cloud services are deliberately not involved.
   useEffect(() => {
@@ -365,7 +365,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     commitEntries(current.map((x) => (x.id === id ? { ...x, status: "posted" } : x)));
     toast("success", "تم ترحيل القيد", `القيد ${e.no} أصبح مرحّلاً ولا يمكن تعديله.`);
     return true;
-  }, [entries, toast]);
+  }, [entries, toast, commitEntries]);
 
   const reverseEntry = useCallback((id: string, reason?: string) => {
     if (migrationLock.current) return false;

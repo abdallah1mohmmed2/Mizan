@@ -93,8 +93,8 @@ export function VoucherModal({ kind }: { kind: "receipt" | "payment" }) {
         <Field label={`المبلغ (${CURRENCIES[cur].name})`}>
           <input type="number" min={0} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" className={`${inputCls} num text-base font-bold`} autoFocus />
         </Field>
-        <Field label="سعر الصرف المحفوظ" hint={cur === "YER" ? "العملة الأساسية الحالية" : `المكافئ: ${Number.isFinite(amt * rate) ? fmtNum(amt * rate) : "—"} ر.ي`}>
-          <input type="number" min={0} step="any" value={cur === "YER" ? 1 : rateStr} disabled={cur === "YER"} onChange={(e) => setRateStr(e.target.value)} className={`${inputCls} num disabled:bg-slate-100`} />
+        <Field label="سعر الصرف المحفوظ" hint={cur === company.baseCurrency ? "العملة الأساسية الحالية" : `المكافئ: ${Number.isFinite(amt * rate) ? fmtNum(amt * rate) : "—"} ${CURRENCIES[company.baseCurrency].symbol}`}>
+          <input type="number" min={0} step="any" value={cur === company.baseCurrency ? 1 : rateStr} disabled={cur === company.baseCurrency} onChange={(e) => setRateStr(e.target.value)} className={`${inputCls} num disabled:bg-slate-100`} />
         </Field>
         <Field label="البيان / ملاحظات" className="col-span-2">
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري – يُولَّد بيان تلقائي إن تُرك فارغاً" className={inputCls} />
