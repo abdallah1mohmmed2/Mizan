@@ -37,7 +37,6 @@ function balanced(e: JEntry) {
 }
 function reverse(original: JEntry, entries: JEntry[]): JEntry {
   const result = buildReversalEntry(original, entries, "2026-02-11", "test", "اختبار عكس المستند");
-  assert.equal(result.ok, true, result.ok ? "" : result.error);
   if (!result.ok) throw new Error(result.error);
   return result.entry;
 }
