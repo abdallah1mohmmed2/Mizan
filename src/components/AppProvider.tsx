@@ -7,7 +7,7 @@ import { ACCOUNTS, COMPANY, DEFAULT_RATES, PARTIES, ITEMS, DEFAULT_WAREHOUSES, t
 import { fmtMoney, type CurCode } from "@/lib/format";
 import { readLocalSnapshot, writeLocalSnapshot } from "@/lib/local-store";
 import {
-  buildAlerts, nextId, nextNo, TYPE_PREFIX, validateEntry, registerAccounts, registerParties, type AppAlert, type EntryInput,
+  buildAlerts, buildReversalEntry, nextId, nextNo, TYPE_PREFIX, validateEntry, registerAccounts, registerParties, type AppAlert, type EntryInput,
 } from "@/lib/accounting";
 
 export type ModalState =
@@ -314,28 +314,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [entries, toast]);
 
   const reverseEntry = useCallback((id: string, reason?: string) => {
-    const e = entries.find((x) => x.id === id);
-    if (!e || e.status !== "posted" || e.reversedBy || e.type === "reversal" || e.reverses) {
-      toast("warn", "لا يمكن عكس هذا القيد", "يسمح بعكس القيد المرحّل الأصلي مرة واحدة فقط، ولا يمكن عكس قيد عكسي.");
+    const original = entries.find((entry) => entry.id === id);
+    if (!original) {
+      toast("warn", "لا يمكن عكس هذا القيد", "القيد غير موجود.");
       return false;
     }
-    const today = new Date().toISOString().slice(0, 10);
-    const rev: JEntry = {
-      id: nextId(entries), no: nextNo(entries, "JV"), date: today,
-      desc: `قيد عكسي للقيد ${e.no}${reason ? ` – السبب: ${reason}` : ""}`, type: "reversal", cur: e.cur, rate: e.rate,
-      lines: e.lines.map((l) => ({ ...l, dr: l.cr, cr: l.dr })), status: "posted", auto: true,
-      user: COMPANY.user, reverses: e.id,
-    };
-    const reversalErrors = validateEntry({
-      date: rev.date, desc: rev.desc, type: rev.type, cur: rev.cur, rate: rev.rate,
-      lines: rev.lines, auto: rev.auto, reverses: rev.reverses,
-    }, "post");
-    if (reversalErrors.length) {
-      toast("error", "تعذّر إنشاء القيد العكسي", reversalErrors[0]);
+    const result = buildReversalEntry(
+      original, entries, new Date().toISOString().slice(0, 10), COMPANY.user, reason,
+    );
+    if (!result.ok) {
+      toast("warn", "لا يمكن عكس هذا القيد", result.error);
       return false;
     }
-    setEntries((es) => [...es.map((x) => (x.id === id ? { ...x, reversedBy: rev.id } : x)), rev]);
-    toast("success", "تم إنشاء القيد العكسي", `${rev.no} يعكس ${e.no}. القيد الأصلي محفوظ دون تعديل.`);
+    const reversal = result.entry;
+    setEntries((current) => [
+      ...current.map((entry) => entry.id === id ? { ...entry, reversedBy: reversal.id } : entry),
+      reversal,
+    ]);
+    toast("success", "تم إنشاء القيد العكسي", `${reversal.no} يعكس ${original.no}. القيد الأصلي محفوظ دون تعديل.`);
     return true;
   }, [entries, toast]);
 
