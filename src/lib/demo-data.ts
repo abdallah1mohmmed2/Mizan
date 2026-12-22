@@ -130,6 +130,26 @@ export interface JLine {
   memo?: string;
 }
 
+export interface SourceDocumentLine {
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  costTotal?: number;
+}
+
+export interface SourceDocument {
+  kind: "sale" | "purchase";
+  partyId: string;
+  partyName: string;
+  paidAmount: number;
+  dueAmount: number;
+  settlementAccount?: string;
+  lines: SourceDocumentLine[];
+}
+
 export interface JEntry {
   id: string;
   no: string;
@@ -145,6 +165,7 @@ export interface JEntry {
   reverses?: string;
   reversedBy?: string;
   openingKey?: string;
+  document?: SourceDocument;
 }
 
 export interface Item {
