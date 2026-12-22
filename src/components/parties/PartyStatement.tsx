@@ -7,7 +7,6 @@ import { ArrowRight, Printer, CalendarDays, FileText } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { accName, lineBase, TYPE_LABEL } from "@/lib/accounting";
 import { fmtDate, fmtMoney, round2 } from "@/lib/format";
-import type { JEntry } from "@/lib/demo-data";
 
 type StatementRow = {
   key: string; date: string; no: string; description: string; type: string;
