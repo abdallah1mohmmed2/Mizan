@@ -72,7 +72,7 @@ export function OperationsManager({ mode }: { mode: Mode }) {
   const saveReturn = () => {
     const nextErrors: string[] = [];
     if (!invoice || (invoice.document.kind !== "sale" && invoice.document.kind !== "purchase")) nextErrors.push("اختر فاتورة أصلية صالحة.");
-    if (!date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z"))) nextErrors.push("تاريخ العملية غير صالح.");
+    if (!date || !/^\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z"))) nextErrors.push("تاريخ العملية غير صالح.");
     if (returnTotal <= 0) nextErrors.push("أدخل كمية مرتجعة واحدة على الأقل.");
     if (returnLines.some((line) => line.quantity > line.remaining)) nextErrors.push("الكمية المرتجعة تتجاوز الكمية المتبقية من الفاتورة.");
     const requestedReturnByItem = new Map<string, number>();
@@ -114,7 +114,7 @@ export function OperationsManager({ mode }: { mode: Mode }) {
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) nextErrors.push("أدخل مبلغاً صحيحاً أكبر من صفر.");
     if (parsedAmount > voucherRemaining) nextErrors.push("المبلغ يتجاوز الرصيد المفتوح على الفاتورة.");
     if (!cashAccounts.some((account) => account.code === settlementAccount)) nextErrors.push("اختر صندوقاً أو بنكاً مطابقاً لعملة الفاتورة.");
-    if (!date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z"))) nextErrors.push("تاريخ السند غير صالح.");
+    if (!date || !/^\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z"))) nextErrors.push("تاريخ السند غير صالح.");
     if (nextErrors.length) { setErrors(nextErrors); return; }
     const kind = isReceipt ? "receipt" : "payment";
     const lines = isReceipt
