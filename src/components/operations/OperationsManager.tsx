@@ -51,11 +51,11 @@ export function OperationsManager({ mode }: { mode: Mode }) {
   const rate = invoice?.rate ?? 1;
   const cashAccounts = accounts.filter((account) => account.leaf && (account.role === "cash" || account.role === "bank") && (!account.cur || account.cur === cur));
 
-  const returnLines = invoice?.document.lines.map((line, index) => {
+  const returnLines = invoice ? invoice.document.lines.map((line, index) => {
     const already = returnedQuantity(entries, invoice, line.itemCode);
     const precedingSameItem = invoice.document.lines.slice(0, index).filter((candidate) => candidate.itemCode === line.itemCode).reduce((sum, candidate) => sum + candidate.quantity, 0);
     const remaining = Math.max(0, round2(line.quantity - Math.max(0, already - precedingSameItem)));
-    const quantity = Math.min(Math.max(0, Number(quantities[index] ?? "0") || 0), remaining);
+    const quantity = Math.max(0, Number(quantities[index] ?? "0") || 0);
     const unitCost = line.costTotal !== undefined && line.quantity > 0 ? line.costTotal / line.quantity : 0;
     return {
       source: line, index, remaining, quantity,
