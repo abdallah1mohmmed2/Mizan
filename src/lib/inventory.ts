@@ -9,7 +9,7 @@ export function itemWarehouseBalance(
   const openingWarehouse = warehouses[0]?.id;
   let balance = warehouseId === openingWarehouse ? item.stock : 0;
   for (const entry of entries) {
-    if (entry.status !== "posted" || !entry.document) continue;
+    if (entry.status !== "posted" || entry.reversedBy || !entry.document) continue;
     const kind = entry.document.kind;
     const direction = kind === "purchase" || kind === "salesReturn" || kind === "stockIn" ? 1
       : kind === "sale" || kind === "purchaseReturn" || kind === "stockOut" ? -1 : 0;
