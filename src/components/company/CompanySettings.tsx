@@ -50,7 +50,7 @@ export function CompanySettings() {
     if (!confirmed || !preview?.ok) return;
     setMigrating(true);
     try {
-      const result = await migrateBaseCurrency(target, approvalPassword);
+      const result = await migrateBaseCurrency(target, approvalPassword, preview.fingerprint);
       if (!result.ok) { toast("error", "لم يتم ترحيل العملة", result.error ?? "رفض النظام العملية."); return; }
       setForm(current => ({ ...current, baseCurrency: target }));
       setPreview(null); setApprovalPassword(""); setConfirmed(false);

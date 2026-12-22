@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import {
   readLocalSnapshot, writeLocalSnapshot, writeCurrencyMigrationAtomically,
-  readCurrencyMigrationAudit, type LocalSnapshot,
+  readCurrencyMigrationAudit, readCurrencyMigrationBackups, type LocalSnapshot,
 } from "../src/lib/local-store";
 
 const globalWithIdb = globalThis as typeof globalThis & { indexedDB: IDBFactory; IDBKeyRange: typeof IDBKeyRange };
@@ -34,6 +34,9 @@ test("الترحيل الذري يحفظ النسخة السابقة والسج�
   assert.ok(migratedRevision);
   assert.equal((await readLocalSnapshot())?.rates.SAR, 1);
   assert.deepEqual(await readCurrencyMigrationAudit(), [audit]);
+  const backups = await readCurrencyMigrationBackups();
+  assert.equal(backups.length, 1);
+  assert.equal(backups[0].rates.SAR, 425);
 });
 
 test("فشل مقارنة الإصدار لا يغير النسخة ولا ينشئ سجل ترحيل", async () => {
@@ -55,4 +58,13 @@ test("كتابتان متنافستان على الإصدار نفسه لا تس
   ]);
   assert.equal(results.filter((row) => row.status === "fulfilled").length, 1);
   assert.equal(results.filter((row) => row.status === "rejected").length, 1);
+});
+
+import { configureManagerPassword, verifyManagerPassword } from "../src/lib/manager-auth";
+
+test("كلمة مرور المدير تتحقق من الصحيحة وترفض الخاطئة ولا تسمح بإعادة الإعداد", async () => {
+  await configureManagerPassword("Mizan-Manager-2026!", "Mizan-Manager-2026!");
+  assert.equal(await verifyManagerPassword("Mizan-Manager-2026!"), true);
+  assert.equal(await verifyManagerPassword("wrong-password"), false);
+  await assert.rejects(() => configureManagerPassword("Another-Password-2026!", "Another-Password-2026!"));
 });

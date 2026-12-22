@@ -173,6 +173,19 @@ export async function writeCurrencyMigrationAtomically(input: AtomicMigrationInp
   } finally { db.close(); }
 }
 
+
+export async function readCurrencyMigrationBackups(): Promise<BackupSnapshot[]> {
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(BACKUP_STORE, "readonly");
+      const request = tx.objectStore(BACKUP_STORE).getAll();
+      request.onsuccess = () => resolve(request.result as BackupSnapshot[]);
+      request.onerror = () => reject(request.error ?? new Error("تعذرت قراءة النسخ الاحتياطية للترحيل."));
+    });
+  } finally { db.close(); }
+}
+
 export async function readCurrencyMigrationAudit(): Promise<StoredMigrationAudit[]> {
   const db = await openDatabase();
   try {

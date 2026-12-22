@@ -71,8 +71,8 @@ interface Ctx {
   setQuickSheet: (v: boolean) => void;
   storageReady: boolean;
   storageError: string | null;
-  previewCurrencyMigration: (target: CurCode) => { ok: true; preview: CurrencyMigrationResult } | { ok: false; error: string };
-  migrateBaseCurrency: (target: CurCode, password: string) => Promise<{ ok: boolean; error?: string }>;
+  previewCurrencyMigration: (target: CurCode) => { ok: true; preview: CurrencyMigrationResult; fingerprint: string } | { ok: false; error: string };
+  migrateBaseCurrency: (target: CurCode, password: string, expectedFingerprint: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -109,6 +109,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const skipNextAutoSave = useRef(false);
   const snapshotRevisionRef = useRef<string | null>(null);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const saveFailedRef = useRef(false);
 
   // Restore the last durable local snapshot before enabling writes.
   useEffect(() => {
@@ -195,7 +196,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     saveQueueRef.current = saveQueueRef.current.then(async () => {
       const updatedAt = await writeLocalSnapshot(snapshot, snapshotRevisionRef.current);
       snapshotRevisionRef.current = updatedAt;
+      saveFailedRef.current = false;
     }).catch((error: unknown) => {
+      saveFailedRef.current = true;
       setStorageError(error instanceof Error ? error.message : "تعذر حفظ البيانات محلياً أو تعارضت نسخة جهاز آخر.");
     });
   }, [entries, rates, displayCur, accounts, parties, items, warehouses, company, storageReady, storageError]);
@@ -395,8 +398,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [toast, company.user, commitEntries]);
 
   const getLedgerBaseCurrency = useCallback((): CurCode => {
-    return entriesRef.current.find((entry) => entry.baseRateCurrency)?.baseRateCurrency ?? "YER";
-  }, []);
+    const historicalBasis = entriesRef.current.find((entry) => entry.baseRateCurrency)?.baseRateCurrency;
+    if (historicalBasis) return historicalBasis;
+    if (entriesRef.current.length === 0) {
+      if (Math.abs(rates[company.baseCurrency] - 1) <= 1e-9) return company.baseCurrency;
+      throw new Error("أساس الدفاتر غير قابل للتحقق من نسخة بلا قيود؛ أوقفنا الترحيل لحماية الأرصدة.");
+    }
+    return "YER";
+  }, [company.baseCurrency, rates]);
 
   const previewCurrencyMigration: Ctx["previewCurrencyMigration"] = useCallback((target) => {
     try {
@@ -406,17 +415,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
         approvedBy: company.user || "مدير الجهاز", auditId: "PREVIEW",
         at: new Date().toISOString(),
       });
-      return { ok: true, preview };
+      const fingerprint = JSON.stringify({ company, rates, entries: entriesRef.current, items, parties, accounts, warehouses });
+      return { ok: true, preview, fingerprint };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : "تعذرت معاينة ترحيل العملة." };
     }
-  }, [company, getLedgerBaseCurrency, rates, items, parties]);
+  }, [company, getLedgerBaseCurrency, rates, items, parties, accounts, warehouses]);
 
-  const migrateBaseCurrency: Ctx["migrateBaseCurrency"] = useCallback(async (target, password) => {
+  const migrateBaseCurrency: Ctx["migrateBaseCurrency"] = useCallback(async (target, password, expectedFingerprint) => {
     if (migrationLock.current) return { ok: false, error: "توجد عملية كتابة أو ترحيل جارية بالفعل." };
     migrationLock.current = true;
     try {
       await saveQueueRef.current;
+      if (saveFailedRef.current) throw new Error("فشل حفظ تعديل سابق أو تعارض مع نافذة أخرى؛ أعد تحميل البيانات قبل الترحيل.");
+      const currentFingerprint = JSON.stringify({ company, rates, entries: entriesRef.current, items, parties, accounts, warehouses });
+      if (currentFingerprint !== expectedFingerprint) throw new Error("تغيرت البيانات بعد المعاينة. أنشئ معاينة جديدة قبل الاعتماد.");
       if (!storageReady || storageError) throw new Error("التخزين المحلي غير جاهز أو يحتوي على خطأ.");
       if (!(await verifyManagerPassword(password))) throw new Error("كلمة مرور المدير غير صحيحة.");
       const snapshot = await readLocalSnapshot();
