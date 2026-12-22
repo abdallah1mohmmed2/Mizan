@@ -69,7 +69,7 @@ test("يدعم الترحيل المتكرر ويحافظ على السعر ال
   assert.ok(Math.abs(second.entries[0].baseRate! * second.audit.approvedRate * first.audit.approvedRate - ratesFor("YER").USD) < 1e-8);
 });
 
-test("يرفض السعر غير الصالح، والعملة غير المدعومة، وتعارض أساس الدفاتر", () => {
+test("يرفض السعر غير الصالح والعملة غير المدعومة، ويعالج تعارض إعداد الشركة مع أساس الدفاتر الموثق", () => {
   const base = {
     company: company("YER"), ledgerBaseCurrency: "YER" as const,
     rates: ratesFor("YER"), entries: [entry], items: [item], parties: [party],
@@ -77,7 +77,10 @@ test("يرفض السعر غير الصالح، والعملة غير المدع
   };
   assert.throws(() => buildCurrencyMigration({ ...base, rates: { ...base.rates, SAR: 0 } }), /موجب/);
   assert.throws(() => buildCurrencyMigration({ ...base, target: "EUR" as CurCode }), /غير مدعومة/);
-  assert.throws(() => buildCurrencyMigration({ ...base, company: company("SAR") }), /لا يطابق/);
+  const legacy = buildCurrencyMigration({ ...base, company: company("SAR") });
+  assert.equal(legacy.audit.from, "YER");
+  assert.equal(legacy.company.baseCurrency, "SAR");
+  assert.equal(legacy.entries[0].rate, entry.rate);
 });
 
 test("يرفض القيد المرحل غير المتوازن ولا يغير البيانات الأصلية", () => {
