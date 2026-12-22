@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Search, Pencil, UserRound, Truck, Power, X, Save } from "lucide-react";
+import Link from "next/link";
+import { Plus, Search, Pencil, UserRound, Truck, Power, X, Save, FileText } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import type { Party } from "@/lib/demo-data";
 import { partyBalances } from "@/lib/accounting";
@@ -95,7 +96,7 @@ export function PartiesManager() {
                   <td className="px-4 py-3 font-semibold tabular-nums">{money(balance)}</td>
                   <td className="px-4 py-3 tabular-nums">{p.limit === undefined ? "—" : money(p.limit)}</td>
                   <td className="px-4 py-3">{p.active === false ? <span className="text-bad">موقوف</span> : <span className="text-ok">نشط</span>}</td>
-                  <td className="px-4 py-3"><div className="flex gap-1"><button onClick={() => beginEdit(p)} className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1.5 text-xs font-bold"><Pencil size={13}/> تعديل</button><button onClick={() => toggleActive(p)} className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1.5 text-xs font-bold"><Power size={13}/>{p.active === false ? "تفعيل" : "إيقاف"}</button></div></td>
+                  <td className="px-4 py-3"><div className="flex gap-1"><Link href={`/parties/${encodeURIComponent(p.id)}`} className="inline-flex items-center gap-1 rounded-md border border-blue-mid/30 bg-blue-soft px-2 py-1.5 text-xs font-bold text-navy-800"><FileText size={13}/> كشف</Link><button onClick={() => beginEdit(p)} className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1.5 text-xs font-bold"><Pencil size={13}/> تعديل</button><button onClick={() => toggleActive(p)} className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1.5 text-xs font-bold"><Power size={13}/>{p.active === false ? "تفعيل" : "إيقاف"}</button></div></td>
                 </tr>;
               })}
               {filtered.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-muted">لا توجد أطراف مطابقة. أضف عميلاً أو مورداً جديداً.</td></tr>}
