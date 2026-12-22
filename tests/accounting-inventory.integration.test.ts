@@ -6,8 +6,8 @@ import { itemTotalBalance } from "@/lib/inventory";
 
 const warehouse = { id: "WH-TEST", name: "مستودع الاختبار", location: "", active: true };
 const item = { code: "T-001", barcode: "", name: "صنف اختبار", unit: "قطعة", cost: 60, price: 100, stock: 0, reorder: 0, sold: 0, prevSold: 0, active: true };
-const customerId = "TEST-CUSTOMER";
-const supplierId = "TEST-SUPPLIER";
+const customerId = "C01";
+const supplierId = "S01";
 
 function entry(
   id: string,
@@ -35,10 +35,11 @@ function doc(
 function balanced(e: JEntry) {
   assert.equal(entryTotals(e.lines).diff, 0, `القيد ${e.id} غير متوازن`);
 }
-function reverse(original: JEntry, id: string): JEntry {
-  return entry(id, "reversal", original.lines.map((line) => ({
-    ...line, dr: line.cr, cr: line.dr,
-  })));
+function reverse(original: JEntry, entries: JEntry[]): JEntry {
+  const result = buildReversalEntry(original, entries, "2026-02-11", "test", "اختبار عكس المستند");
+  assert.equal(result.ok, true, result.ok ? "" : result.error);
+  if (!result.ok) throw new Error(result.error);
+  return result.entry;
 }
 function stock(entries: JEntry[]) {
   return itemTotalBalance(entries, [item], [warehouse], item.code);
@@ -94,14 +95,17 @@ test("تطابق الأستاذ والمخزون وذمم الأطراف خلا�
   assert.equal(partyBalances(base, "customer").get(customerId), 500);
   assert.equal(partyBalances(base, "supplier").get(supplierId), 1080);
 
-  const receiptReversal = reverse(receipt, "REV-RV-1");
+  const receiptReversal = reverse(receipt, base);
   balanced(receiptReversal);
-  const afterReceiptReversal = [...base, receiptReversal];
+  const afterReceiptReversal = [
+    ...base.map((e) => e.id === receipt.id ? { ...e, reversedBy: receiptReversal.id } : e),
+    receiptReversal,
+  ];
   assert.equal(partyBalances(afterReceiptReversal, "customer").get(customerId), 900);
   assert.equal(stock(afterReceiptReversal), 9);
   assert.equal(inventoryLedger(afterReceiptReversal), 540);
 
-  const salesReturnReversal = reverse(salesReturn, "REV-SR-1");
+  const salesReturnReversal = reverse(salesReturn, afterReceiptReversal);
   const afterSalesReturnReversal = [
     ...base.map((e) => e.id === salesReturn.id ? { ...e, reversedBy: salesReturnReversal.id } : e),
     receiptReversal, salesReturnReversal,
@@ -110,7 +114,7 @@ test("تطابق الأستاذ والمخزون وذمم الأطراف خلا�
   assert.equal(inventoryLedger(afterSalesReturnReversal), 480);
   assert.equal(partyBalances(afterSalesReturnReversal, "customer").get(customerId), 1000);
 
-  const saleReversal = reverse(sale, "REV-INV-1");
+  const saleReversal = reverse(sale, afterSalesReturnReversal);
   const afterSaleReversal = [
     ...afterSalesReturnReversal.map((e) => e.id === sale.id ? { ...e, reversedBy: saleReversal.id } : e),
     saleReversal,
@@ -119,7 +123,7 @@ test("تطابق الأستاذ والمخزون وذمم الأطراف خلا�
   assert.equal(inventoryLedger(afterSaleReversal), 1080);
   assert.equal(partyBalances(afterSaleReversal, "customer").get(customerId), 0);
 
-  const purchaseReturnReversal = reverse(purchaseReturn, "REV-PR-1");
+  const purchaseReturnReversal = reverse(purchaseReturn, afterSaleReversal);
   const finalEntries = [
     ...afterSaleReversal.map((e) => e.id === purchaseReturn.id ? { ...e, reversedBy: purchaseReturnReversal.id } : e),
     purchaseReturnReversal,
