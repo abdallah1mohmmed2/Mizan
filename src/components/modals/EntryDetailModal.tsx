@@ -16,7 +16,7 @@ export function EntryDetailModal({ id }: { id: string }) {
   if (!e) return <Modal title="القيد غير موجود" onClose={closeModal}>تعذّر العثور على القيد.</Modal>;
 
   const t = entryTotals(e.lines);
-  const foreign = e.cur !== "YER";
+  const foreign = e.cur !== company.baseCurrency;
   const rev = e.reversedBy ? entries.find((x) => x.id === e.reversedBy) : undefined;
   const orig = e.reverses ? entries.find((x) => x.id === e.reverses) : undefined;
   const canReverse = e.status === "posted" && !e.reversedBy && e.type !== "reversal" && e.type !== "opening";
@@ -75,8 +75,8 @@ export function EntryDetailModal({ id }: { id: string }) {
               <th className="px-3 py-2 text-start">الطرف</th>
               <th className="px-3 py-2 text-end">مدين</th>
               <th className="px-3 py-2 text-end">دائن</th>
-              {foreign && <th className="px-3 py-2 text-end">مدين (ر.ي)</th>}
-              {foreign && <th className="px-3 py-2 text-end">دائن (ر.ي)</th>}
+              {foreign && <th className="px-3 py-2 text-end">مدين ({CURRENCIES[company.baseCurrency].symbol})</th>}
+              {foreign && <th className="px-3 py-2 text-end">دائن ({CURRENCIES[company.baseCurrency].symbol})</th>}
             </tr>
           </thead>
           <tbody>

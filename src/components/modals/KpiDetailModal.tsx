@@ -124,20 +124,20 @@ export function KpiDetailModal({ kpi, period }: { kpi: string; period: string })
     );
   } else if (kpi === "cash") {
     const rows = accounts.filter((a) => a.leaf && (a.role === "cash" || a.role === "bank")).map((a) => ({
-      code: a.code, name: a.name, cur: a.cur ?? "YER", orig: accountOriginalBalance(entries, a.code), base: accountBalance(entries, a.code), type: a.role === "bank" ? "بنك" : "صندوق",
+      code: a.code, name: a.name, cur: a.cur ?? company.baseCurrency, orig: accountOriginalBalance(entries, a.code), base: accountBalance(entries, a.code), type: a.role === "bank" ? "بنك" : "صندوق",
     }));
     const total = rows.reduce((s, r) => s + r.base, 0);
     const cols: Col<(typeof rows)[number]>[] = [
       { key: "name", header: "الحساب", render: (r) => <span><b>{r.name}</b> <span className="num text-xs text-muted">{r.code}</span></span>, sort: (r) => r.name },
       { key: "type", header: "النوع", render: (r) => <Badge tone={r.type === "بنك" ? "blue" : "navy"}>{r.type}</Badge>, sort: (r) => r.type, hideMobile: true },
       { key: "orig", header: "الرصيد بالعملة الأصلية", align: "end", render: (r) => <span className="num">{fmtNum(r.orig, CURRENCIES[r.cur].dec)} {CURRENCIES[r.cur].symbol}</span>, sort: (r) => r.orig * 1 },
-      { key: "base", header: "المكافئ بالعملة الأساسية", align: "end", render: (r) => <span className="num font-bold">{fmtNum(r.base)} ر.ي</span>, sort: (r) => r.base },
+      { key: "base", header: "المكافئ بالعملة الأساسية", align: "end", render: (r) => <span className="num font-bold">{fmtNum(r.base)} {CURRENCIES[company.baseCurrency].symbol}</span>, sort: (r) => r.base },
     ];
     body = (
       <>
         <Summary items={[{ l: "إجمالي النقد والبنوك", v: money(total) }, { l: "الصناديق", v: money(rows.filter((r) => r.type === "صندوق").reduce((s, r) => s + r.base, 0)) }, { l: "البنوك", v: money(rows.filter((r) => r.type === "بنك").reduce((s, r) => s + r.base, 0)) }, { l: "عدد الحسابات", v: rows.length }]} />
         <div className="overflow-hidden rounded-lg border border-line">
-          <DataTable rows={rows} cols={cols} rowKey={(r) => r.code} toolbar={false} footer={<tr><td className="px-3 py-2" colSpan={3}>الإجمالي بالعملة الأساسية (ريال يمني)</td><td className="num px-3 py-2 text-end">{fmtNum(total)} ر.ي</td></tr>} />
+          <DataTable rows={rows} cols={cols} rowKey={(r) => r.code} toolbar={false} footer={<tr><td className="px-3 py-2" colSpan={3}>الإجمالي بالعملة الأساسية ({CURRENCIES[company.baseCurrency].name})</td><td className="num px-3 py-2 text-end">{fmtNum(total)} {CURRENCIES[company.baseCurrency].symbol}</td></tr>} />
         </div>
         <p className="mt-2 text-xs text-muted">الرصيد الأساسي = مجموع القيود المسجلة بسعر الصرف المحفوظ لكل قيد، وليس بسعر اليوم، لذلك لا تتغير الأرصدة التاريخية بتعديل أسعار الصرف.</p>
       </>

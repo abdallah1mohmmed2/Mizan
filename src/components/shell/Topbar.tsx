@@ -93,9 +93,9 @@ function CurrencyMenu() {
             <div key={c} className="mb-1.5 flex items-center gap-2 text-xs">
               <span className="w-24 text-muted">1 {CURRENCIES[c].name}</span>
               <span>=</span>
-              <input type="number" min={1} value={rates[c]} onChange={(e) => setRate(c, Number(e.target.value) || 0)}
+              <input type="number" min={0.0000001} step="any" value={rates[c]} onChange={(e) => setRate(c, Number(e.target.value) || 0)}
                 className="h-8 w-24 rounded-md border border-line px-2 text-sm num" aria-label={`سعر ${CURRENCIES[c].name}`} />
-              <span className="text-muted">ر.ي</span>
+              <span className="text-muted">{CURRENCIES[company.baseCurrency].symbol}</span>
             </div>
           ))}
           <p className="mt-2 rounded bg-blue-soft p-2 text-[11px] leading-relaxed text-blue-mid">

@@ -212,7 +212,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
-  const setRate = useCallback((c: CurCode, v: number) => { if (!migrationLock.current) setRates((r) => ({ ...r, [c]: v })); }, []);
+  const setRate = useCallback((c: CurCode, v: number) => { if (migrationLock.current || !Number.isFinite(v) || v <= 0) return; setRates((r) => ({ ...r, [c]: c === company.baseCurrency ? 1 : v })); }, [company.baseCurrency]);
 
   const money = useCallback(
     (base: number, dec?: number) => fmtMoney(base / rates[displayCur], displayCur, dec),
