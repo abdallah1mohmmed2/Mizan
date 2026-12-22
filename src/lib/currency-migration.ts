@@ -56,17 +56,18 @@ export function buildCurrencyMigration(input: CurrencyMigrationInput): CurrencyM
   if (!CURRENCIES.includes(company.baseCurrency) || !CURRENCIES.includes(input.ledgerBaseCurrency)) {
     throw new Error("أساس العملة الحالي غير معروف؛ أوقفنا الترحيل لحماية الدفاتر.");
   }
-  if (company.baseCurrency !== input.ledgerBaseCurrency) {
-    throw new Error("إعداد العملة الأساسية لا يطابق الأساس الفعلي للدفاتر القديمة. يلزم فحص التعارض أولاً.");
-  }
+  // Older snapshots may display a selected SAR/USD value even though the
+  // ledger engine historically calculated balances in YER. The caller must
+  // explicitly identify the verified ledger basis; never infer it from the
+  // company setting. The migration then reconciles the setting to the target.
   if (!input.approvedBy.trim() || !input.auditId.trim() || !Number.isFinite(Date.parse(input.at))) {
     throw new Error("بيانات موافقة وسجل الترحيل غير مكتملة.");
   }
   for (const currency of CURRENCIES) assertFinitePositive(rates[currency], "سعر " + currency);
-  if (!closeTo(rates[company.baseCurrency], 1)) {
-    throw new Error("سعر العملة الأساسية الحالية يجب أن يساوي 1.");
+  if (!closeTo(rates[input.ledgerBaseCurrency], 1)) {
+    throw new Error("سعر أساس الدفاتر الفعلي يجب أن يساوي 1.");
   }
-  if (target === company.baseCurrency) throw new Error("العملة المستهدفة هي العملة الأساسية الحالية بالفعل.");
+  if (target === input.ledgerBaseCurrency) throw new Error("العملة المستهدفة هي أساس الدفاتر الفعلي بالفعل.");
 
   for (const entry of entries) {
     assertFinitePositive(entry.rate, "سعر القيد " + entry.no);
@@ -138,7 +139,7 @@ export function buildCurrencyMigration(input: CurrencyMigrationInput): CurrencyM
     parties: migratedParties,
     audit: {
       id: input.auditId,
-      from: company.baseCurrency,
+      from: input.ledgerBaseCurrency,
       to: target,
       at: input.at,
       approvedBy: input.approvedBy,
