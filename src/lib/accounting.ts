@@ -30,7 +30,8 @@ export const posted = (es: JEntry[]) => es.filter((e) => e.status === "posted");
 const inRange = (d: string, r?: Range) => !r || (d >= r.from && d <= r.to);
 
 export function lineBase(e: JEntry, l: JLine) {
-  return { dr: round2(l.dr * e.rate), cr: round2(l.cr * e.rate) };
+  const rate = e.baseRate ?? e.rate;
+  return { dr: round2(l.dr * rate), cr: round2(l.cr * rate) };
 }
 export function entryTotalBase(e: JEntry) {
   return e.lines.reduce((s, l) => s + lineBase(e, l).dr, 0);

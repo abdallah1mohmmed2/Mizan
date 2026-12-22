@@ -164,7 +164,13 @@ export interface JEntry {
   desc: string;
   type: EntryType;
   cur: CurCode;
-  rate: number; // سعر الصرف المحفوظ وقت العملية
+  rate: number; // سعر الصرف التاريخي الأصلي وقت العملية
+  /** السعر المكافئ بوحدة العملة الأساسية الحالية؛ لا يستبدل rate التاريخي. */
+  baseRate?: number;
+  /** العملة الأساسية التي كان rate التاريخي مقوماً بها. */
+  rateBaseCurrency?: CurCode;
+  /** العملة التي يمثلها baseRate الحالي. */
+  baseRateCurrency?: CurCode;
   lines: JLine[];
   status: "posted" | "draft";
   auto: boolean;
