@@ -55,8 +55,8 @@ export function InventoryManager({ mode }: { mode: Mode }) {
     }
     const value = Math.round(quantity * item.cost * 100) / 100;
     const lines = stockAction === "stockIn"
-      ? [{ acc: "1131", dr: value, cr: 0 }, { acc: "4201", dr: 0, cr: value }]
-      : [{ acc: "5208", dr: value, cr: 0 }, { acc: "1131", dr: 0, cr: value }];
+      ? [{ acc: "1131", dr: value, cr: 0 }, { acc: "4202", dr: 0, cr: value }]
+      : [{ acc: "5210", dr: value, cr: 0 }, { acc: "1131", dr: 0, cr: value }];
     const result = submitEntry({
       date: new Date().toISOString().slice(0, 10),
       desc: (stockAction === "stockIn" ? "زيادة مخزون" : "نقص مخزون") + " – " + item.name,
