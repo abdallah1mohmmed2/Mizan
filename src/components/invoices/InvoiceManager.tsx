@@ -11,7 +11,7 @@ type InvoiceKind = "sale" | "purchase";
 type InvoiceLine = { itemCode: string; quantity: string; unitPrice: string };
 
 const today = () => new Date().toISOString().slice(0, 10);
-const initialLine = (): InvoiceLine => ({ itemCode: ITEMS[0]?.code ?? "", quantity: "1", unitPrice: "" });
+const initialLine = (): InvoiceLine => ({ itemCode: "", quantity: "1", unitPrice: "" });
 
 export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
   const isSale = kind === "sale";
