@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { JEntry, JLine, SourceDocument } from "@/lib/demo-data";
-import { accountBalance, buildReversalEntry, entryTotals, partyBalances, validateEntry } from "@/lib/accounting";
-import { itemTotalBalance, itemWarehouseBalance } from "@/lib/inventory";
+import { accountBalance, buildAlerts, buildReversalEntry, entryTotals, partyBalances, rangeFor, validateEntry } from "@/lib/accounting";
+import { buildStockOpeningEntry, itemTotalBalance, itemWarehouseBalance } from "@/lib/inventory";
 
 const warehouse = { id: "WH-TEST", name: "مستودع الاختبار", location: "", active: true };
 const item = { code: "T-001", barcode: "", name: "صنف اختبار", unit: "قطعة", cost: 60, price: 100, stock: 0, reorder: 0, sold: 0, prevSold: 0, active: true };
@@ -219,4 +219,20 @@ test("تطابق أرصدة المستودعات والتحويل الداخلي
   assert.equal(itemTotalBalance(finalEntries, [item], warehouses, item.code), 0);
   assert.equal(accountBalance(finalEntries, "1131"), 0);
   assert.equal(partyBalances(finalEntries, "supplier").get(supplierId), 0);
+});
+
+
+test("تستخدم الفترات بداية السنة المالية المحفوظة ولا تعرض تنبيهات مخزون تجريبية", () => {
+  assert.equal(rangeFor("ytd", "2026-04-01").cur.from, "2026-04-01");
+  assert.equal(buildAlerts([], [], [warehouse]).some((alert) => alert.id === "low-stock"), false);
+});
+
+test("إنشاء رصيد صنف افتتاحي ينتج مستند حركة وقيداً متوازناً بالقيمة نفسها", () => {
+  const opening = buildStockOpeningEntry({ code: " T-002 ", name: "صنف جديد", unit: "قطعة", quantity: 3, unitCost: 25.5, warehouseId: warehouse.id, date: "2026-02-10" });
+  assert.equal(opening.openingKey, "stock-opening:T-002");
+  assert.equal(opening.document?.kind, "stockIn");
+  assert.equal(opening.document?.lines[0].quantity, 3);
+  assert.equal(opening.document?.lines[0].lineTotal, 76.5);
+  assert.equal(entryTotals(opening.lines).diff, 0);
+  assert.equal(validateEntry(opening, "post").length, 0);
 });

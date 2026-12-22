@@ -1,8 +1,9 @@
 import {
-  ACCOUNTS, FISCAL_START, ITEMS, PARTIES,
-  type Account, type JEntry, type JLine, type EntryType,
+  ACCOUNTS, FISCAL_START, PARTIES,
+  type Account, type JEntry, type JLine, type EntryType, type Item, type Warehouse,
 } from "./demo-data";
 import { AR_MONTHS, CURRENCIES, round2, type CurCode } from "./format";
+import { lowStockItems } from "./inventory";
 
 export const accMap = new Map<string, Account>(ACCOUNTS.map((a) => [a.code, a]));
 
@@ -102,10 +103,10 @@ const todayISO = () => {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
 
-export function rangeFor(p: PeriodKey): { cur: Range; prev: Range | null; label: string } {
+export function rangeFor(p: PeriodKey, fiscalStart = FISCAL_START): { cur: Range; prev: Range | null; label: string } {
   const today = todayISO();
   const [y, m, d] = today.split("-").map(Number);
-  if (p === "ytd") return { cur: { from: FISCAL_START, to: today }, prev: null, label: "منذ بداية السنة المالية" };
+  if (p === "ytd") return { cur: { from: fiscalStart, to: today }, prev: null, label: "منذ بداية السنة المالية" };
   if (p === "month") {
     const pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
     return {
@@ -365,14 +366,14 @@ export interface AppAlert {
   target?: { kind: "kpi"; key: string } | { kind: "entry"; id: string };
 }
 
-export function buildAlerts(es: JEntry[]): AppAlert[] {
+export function buildAlerts(es: JEntry[], items: Item[] = [], warehouses: Warehouse[] = []): AppAlert[] {
   const out: AppAlert[] = [];
   const credit = creditStatus(es).filter((c) => c.over > 0);
   for (const c of credit)
     out.push({ id: `cr-${c.party}`, level: "danger", title: `تجاوز حد الائتمان: ${c.name}`, detail: `الرصيد ${Math.round(c.balance).toLocaleString("en-US")} من حد ${c.limit.toLocaleString("en-US")} (تجاوز ${Math.round(c.over).toLocaleString("en-US")})`, target: { kind: "kpi", key: "ar" } });
   for (const a of findAnomalies(es))
     out.push({ id: a.id, level: a.level, title: a.level === "danger" ? "قيد غير متوازن" : "قيد غير طبيعي", detail: a.text, target: { kind: "entry", id: a.entryId } });
-  const low = ITEMS.filter((i) => i.stock <= i.reorder);
+  const low = lowStockItems(es, items, warehouses);
   if (low.length)
     out.push({ id: "low-stock", level: "warn", title: `${low.length} أصناف وصلت لحد إعادة الطلب`, detail: low.map((i) => i.name).slice(0, 3).join("، ") + (low.length > 3 ? " …" : ""), target: { kind: "kpi", key: "inventory" } });
   const hasDepr = posted(es).some((e) => e.type === "depreciation" && e.date.startsWith(todayISO().slice(0, 7)));

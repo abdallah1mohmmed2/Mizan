@@ -6,19 +6,18 @@ import { Plus, Trash2, Printer, FileText, Save } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import type { SourceDocumentLine } from "@/lib/demo-data";
 import { itemWarehouseBalance } from "@/lib/inventory";
-import { CURRENCIES, CUR_CODES, fmtDate, fmtMoney, round2, type CurCode } from "@/lib/format";
+import { CURRENCIES, CUR_CODES, fmtDate, fmtMoney, localISODate, round2, type CurCode } from "@/lib/format";
 
 type InvoiceKind = "sale" | "purchase";
 type InvoiceLine = { itemCode: string; quantity: string; unitPrice: string };
 
-const today = () => new Date().toISOString().slice(0, 10);
 const initialLine = (): InvoiceLine => ({ itemCode: "", quantity: "1", unitPrice: "" });
 
 export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
   const isSale = kind === "sale";
   const { parties, entries, accounts, items, warehouses, rates, submitEntry, toast, storageReady, storageError } = useApp();
   const [partyId, setPartyId] = useState("");
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(localISODate);
   const [cur, setCur] = useState<CurCode>("YER");
   const [rate, setRate] = useState(String(rates.YER));
   const [paid, setPaid] = useState("0");

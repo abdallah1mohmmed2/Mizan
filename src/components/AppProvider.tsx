@@ -4,7 +4,7 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from "react";
 import { ACCOUNTS, COMPANY, DEFAULT_RATES, DEFAULT_WAREHOUSES, type Account, type CompanyProfile, type JEntry, type Party, type Item, type Warehouse } from "@/lib/demo-data";
-import { fmtMoney, type CurCode } from "@/lib/format";
+import { fmtMoney, localISODate, type CurCode } from "@/lib/format";
 import { readLocalSnapshot, writeLocalSnapshot } from "@/lib/local-store";
 import {
   buildAlerts, buildReversalEntry, nextId, nextNo, TYPE_PREFIX, validateEntry, registerAccounts, registerParties, type AppAlert, type EntryInput,
@@ -28,7 +28,7 @@ interface Ctx {
   parties: Party[];
   items: Item[];
   warehouses: Warehouse[];
-  addItem: (item: Omit<Item, "sold" | "prevSold">) => { ok: boolean; error?: string };
+  addItem: (item: Omit<Item, "sold" | "prevSold">, openingEntry?: EntryInput) => { ok: boolean; error?: string };
   updateItem: (code: string, item: Omit<Item, "sold" | "prevSold">) => { ok: boolean; error?: string };
   addWarehouse: (warehouse: Omit<Warehouse, "id" | "active">) => { ok: boolean; error?: string };
   addParty: (party: Omit<Party, "id">) => { ok: boolean; error?: string };
@@ -184,7 +184,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
   }, [entries, rates, displayCur, accounts, parties, items, warehouses, company, storageReady, storageError]);
 
-  const alerts = useMemo(() => buildAlerts(entries), [entries]);
+  const alerts = useMemo(() => buildAlerts(entries, items, warehouses), [entries, items, warehouses]);
 
   const toast = useCallback((kind: Toast["kind"], title: string, text?: string) => {
     const id = Date.now() + Math.random();
@@ -221,16 +221,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return { ok: true };
   }, [accounts]);
 
-  const addItem: Ctx["addItem"] = useCallback((item) => {
+  const addItem: Ctx["addItem"] = useCallback((item, openingEntry) => {
     const code = item.code.trim().toUpperCase();
     const barcode = item.barcode.trim();
     if (!code || !item.name.trim() || !item.unit.trim()) return { ok: false, error: "رمز الصنف والاسم ووحدة القياس مطلوبة." };
     if (items.some((current) => current.code === code)) return { ok: false, error: "رمز الصنف مستخدم مسبقاً." };
     if (barcode && items.some((current) => current.barcode === barcode)) return { ok: false, error: "الباركود مستخدم لصنف آخر." };
     if (![item.cost, item.price, item.stock, item.reorder].every((value) => Number.isFinite(value) && value >= 0)) return { ok: false, error: "التكلفة والسعر والرصيد وحد إعادة الطلب يجب أن تكون أرقاماً غير سالبة." };
+
+    let openingJournal: JEntry | undefined;
+    if (openingEntry) {
+      const documentLine = openingEntry.document?.lines[0];
+      const expectedValue = documentLine ? Math.round(documentLine.quantity * item.cost * 100) / 100 : 0;
+      const debit = openingEntry.lines.find((line) => line.acc === "1131");
+      const credit = openingEntry.lines.find((line) => line.acc === "3101");
+      if (openingEntry.type !== "opening" || openingEntry.document?.kind !== "stockIn" ||
+          openingEntry.document.lines.length !== 1 || documentLine?.itemCode !== code ||
+          !openingEntry.document.warehouseId || !Number.isFinite(documentLine?.quantity) || (documentLine?.quantity ?? 0) <= 0 ||
+          !debit || !credit || openingEntry.lines.length !== 2 ||
+          Math.abs(debit.dr - expectedValue) >= 0.005 || debit.cr !== 0 ||
+          Math.abs(credit.cr - expectedValue) >= 0.005 || credit.dr !== 0) {
+        return { ok: false, error: "بيانات الرصيد الافتتاحي لا تطابق الصنف أو قيمة المخزون المتوقعة." };
+      }
+      const errors = validateEntry(openingEntry, "post");
+      const openingKey = openingEntry.openingKey ?? `opening:${openingEntry.date}:${openingEntry.cur}`;
+      if (entries.some((entry) => entry.type === "opening" && entry.openingKey === openingKey)) errors.push("يوجد قيد افتتاحي مسجل بالفعل لهذا الصنف.");
+      if (errors.length) return { ok: false, error: errors[0] };
+      openingJournal = {
+        id: nextId(entries), no: nextNo(entries, TYPE_PREFIX.opening), date: openingEntry.date,
+        desc: openingEntry.desc.trim(), type: "opening", cur: openingEntry.cur, rate: openingEntry.rate,
+        lines: openingEntry.lines.filter((line) => line.acc), status: "posted", auto: openingEntry.auto,
+        user: company.user || COMPANY.user, openingKey, document: openingEntry.document,
+      };
+    }
+
     setItems((current) => [...current, { ...item, code, barcode, name: item.name.trim(), unit: item.unit.trim(), sold: 0, prevSold: 0, active: true }]);
+    if (openingJournal) setEntries((current) => [...current, openingJournal!]);
     return { ok: true };
-  }, [items]);
+  }, [items, entries, company.user]);
 
   const updateItem: Ctx["updateItem"] = useCallback((code, item) => {
     if (!items.some((current) => current.code === code)) return { ok: false, error: "الصنف غير موجود." };
@@ -313,7 +341,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setEntries((es) => es.map((x) => (x.id === id ? { ...x, status: "posted" } : x)));
     toast("success", "تم ترحيل القيد", `القيد ${e.no} أصبح مرحّلاً ولا يمكن تعديله.`);
     return true;
-  }, [entries, toast]);
+  }, [entries, toast, company.user]);
 
   const reverseEntry = useCallback((id: string, reason?: string) => {
     const original = entries.find((entry) => entry.id === id);
@@ -327,7 +355,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     reversalLocks.current.add(id);
     const result = buildReversalEntry(
-      original, entries, new Date().toISOString().slice(0, 10), COMPANY.user, reason,
+      original, entries, localISODate(), company.user || COMPANY.user, reason,
     );
     if (!result.ok) {
       reversalLocks.current.delete(id);

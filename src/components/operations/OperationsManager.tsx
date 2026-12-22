@@ -2,14 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
-import { fmtDate, fmtMoney, round2 } from "@/lib/format";
+import { fmtDate, fmtMoney, localISODate, round2 } from "@/lib/format";
 import type { JEntry, SourceDocumentLine } from "@/lib/demo-data";
 import { itemWarehouseBalance } from "@/lib/inventory";
 
 type Mode = "returns" | "vouchers";
 type InvoiceEntry = JEntry & { document: NonNullable<JEntry["document"]> };
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 function allocatedToInvoice(entries: JEntry[], invoice: InvoiceEntry): number {
   return round2(entries.filter((entry) => entry.status === "posted" && !entry.reversedBy && entry.document?.originalEntryId === invoice.id)
@@ -31,7 +30,7 @@ function returnedQuantity(entries: JEntry[], invoice: InvoiceEntry, itemCode: st
 export function OperationsManager({ mode }: { mode: Mode }) {
   const { entries, accounts, items, warehouses, submitEntry, toast, storageReady, storageError } = useApp();
   const [invoiceId, setInvoiceId] = useState("");
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(localISODate);
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const [amount, setAmount] = useState("");
   const [settlementAccount, setSettlementAccount] = useState("");

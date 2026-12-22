@@ -1,5 +1,27 @@
 import type { Item, JEntry, Warehouse } from "@/lib/demo-data";
+import type { EntryInput } from "@/lib/accounting";
 import { round2 } from "@/lib/format";
+
+export function buildStockOpeningEntry(input: {
+  code: string; name: string; unit: string; quantity: number; unitCost: number; warehouseId: string; date: string;
+}): EntryInput {
+  const value = round2(input.quantity * input.unitCost);
+  return {
+    date: input.date,
+    desc: `رصيد افتتاحي للمخزون – ${input.name.trim()}`,
+    type: "opening", cur: "YER", rate: 1, auto: true,
+    openingKey: `stock-opening:${input.code.trim().toUpperCase()}`,
+    lines: [
+      { acc: "1131", dr: value, cr: 0 },
+      { acc: "3101", dr: 0, cr: value },
+    ],
+    document: {
+      kind: "stockIn", partyId: "", partyName: "رصيد مخزون افتتاحي",
+      paidAmount: 0, dueAmount: 0, warehouseId: input.warehouseId,
+      lines: [{ itemCode: input.code.trim().toUpperCase(), itemName: input.name.trim(), unit: input.unit.trim(), quantity: input.quantity, unitPrice: input.unitCost, lineTotal: value, costTotal: value }],
+    },
+  };
+}
 
 export function itemWarehouseBalance(
   entries: JEntry[], items: Item[], warehouses: Warehouse[], itemCode: string, warehouseId: string,

@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, Plus, Scale, Trash2, XCircle } from "lucide-react";
 import { useApp } from "../AppProvider";
 import { Btn, ErrorList, Field, Modal, inputCls } from "../ui/ui";
-import { ACCOUNTS, DEMO_TODAY, PARTIES } from "@/lib/demo-data";
+import type { Account } from "@/lib/demo-data";
 import { accMap, entryTotals } from "@/lib/accounting";
-import { CURRENCIES, CUR_CODES, fmtNum, type CurCode } from "@/lib/format";
+import { CURRENCIES, CUR_CODES, fmtNum, localISODate, type CurCode } from "@/lib/format";
 
 interface L { acc: string; dr: string; cr: string; party: string }
 const blank = (): L => ({ acc: "", dr: "", cr: "", party: "" });
@@ -14,13 +14,13 @@ const TYPE_GROUPS = [
   ["asset", "الأصول"], ["liability", "الخصوم"], ["equity", "حقوق الملكية"], ["revenue", "الإيرادات"], ["expense", "المصروفات"],
 ] as const;
 
-export function AccountSelect({ value, onChange, className = "" }: { value: string; onChange: (v: string) => void; className?: string }) {
+export function AccountSelect({ accounts, value, onChange, className = "" }: { accounts: Account[]; value: string; onChange: (v: string) => void; className?: string }) {
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="الحساب" className={`${inputCls} ${className}`}>
       <option value="">اختر الحساب…</option>
       {TYPE_GROUPS.map(([t, label]) => (
         <optgroup key={t} label={label}>
-          {ACCOUNTS.filter((a) => a.leaf && a.type === t).map((a) => <option key={a.code} value={a.code}>{a.code} – {a.name}</option>)}
+          {accounts.filter((a) => a.leaf && a.type === t).map((a) => <option key={a.code} value={a.code}>{a.code} – {a.name}</option>)}
         </optgroup>
       ))}
     </select>
@@ -28,8 +28,8 @@ export function AccountSelect({ value, onChange, className = "" }: { value: stri
 }
 
 export function JournalEntryModal() {
-  const { submitEntry, closeModal, toast, rates } = useApp();
-  const [date, setDate] = useState(DEMO_TODAY);
+  const { submitEntry, closeModal, toast, rates, accounts, parties } = useApp();
+  const [date, setDate] = useState(localISODate);
   const [desc, setDesc] = useState("");
   const [cur, setCur] = useState<CurCode>("YER");
   const [rate, setRate] = useState(String(rates.YER));
@@ -104,12 +104,12 @@ export function JournalEntryModal() {
             const needParty = role === "ar" || role === "ap";
             return (
               <div key={i} className="grid grid-cols-2 items-end gap-2 p-3 md:grid-cols-[1.7fr_1.3fr_1fr_1fr_40px] md:items-center">
-                <div className="col-span-2 md:col-span-1"><AccountSelect value={l.acc} onChange={(v) => upd(i, { acc: v, party: "" })} /></div>
+                <div className="col-span-2 md:col-span-1"><AccountSelect accounts={accounts} value={l.acc} onChange={(v) => upd(i, { acc: v, party: "" })} /></div>
                 <div className="col-span-2 md:col-span-1">
                   {needParty ? (
                     <select value={l.party} onChange={(e) => upd(i, { party: e.target.value })} aria-label="الطرف" className={`${inputCls} ${l.party ? "" : "border-amber-400"}`}>
                       <option value="">{role === "ar" ? "اختر العميل (مطلوب)…" : "اختر المورد (مطلوب)…"}</option>
-                      {PARTIES.filter((p) => p.kind === (role === "ar" ? "customer" : "supplier")).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      {parties.filter((p) => p.active !== false && p.kind === (role === "ar" ? "customer" : "supplier")).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
                   ) : <span className="hidden text-xs text-muted md:inline">—</span>}
                 </div>

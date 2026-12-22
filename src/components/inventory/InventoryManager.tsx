@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
-import { itemTotalBalance, itemWarehouseBalance, lowStockItems } from "@/lib/inventory";
-import { fmtMoney } from "@/lib/format";
+import { buildStockOpeningEntry, itemTotalBalance, itemWarehouseBalance, lowStockItems } from "@/lib/inventory";
+import { fmtMoney, localISODate } from "@/lib/format";
 
 type Mode = "items" | "inventory";
 
@@ -45,33 +45,14 @@ export function InventoryManager({ mode }: { mode: Mode }) {
       toast("error", "تعذر تسجيل الرصيد الافتتاحي", "يلزم وجود مستودع نشط وتكلفة وحدة أكبر من صفر.");
       return;
     }
+    const openingEntry = openingQuantity > 0 && openingWarehouse
+      ? buildStockOpeningEntry({ code, name, unit, quantity: openingQuantity, unitCost, warehouseId: openingWarehouse.id, date: localISODate() })
+      : undefined;
     const result = addItem({
       code, barcode, name, unit, cost: unitCost, price: Number(price),
       stock: 0, reorder: Number(reorder),
-    });
+    }, openingEntry);
     if (!result.ok) { toast("error", "تعذر حفظ الصنف", result.error); return; }
-    if (openingQuantity > 0 && openingWarehouse) {
-      const openingValue = Math.round(openingQuantity * unitCost * 100) / 100;
-      const posted = submitEntry({
-        date: new Date().toISOString().slice(0, 10),
-        desc: `رصيد افتتاحي للمخزون – ${name.trim()}`,
-        type: "opening", cur: "YER", rate: 1, auto: true,
-        openingKey: `stock-opening:${code.trim().toUpperCase()}`,
-        lines: [
-          { acc: "1131", dr: openingValue, cr: 0 },
-          { acc: "3101", dr: 0, cr: openingValue },
-        ],
-        document: {
-          kind: "stockIn", partyId: "", partyName: "رصيد مخزون افتتاحي",
-          paidAmount: 0, dueAmount: 0, warehouseId: openingWarehouse.id,
-          lines: [{ itemCode: code.trim().toUpperCase(), itemName: name.trim(), unit: unit.trim(), quantity: openingQuantity, unitPrice: unitCost, lineTotal: openingValue, costTotal: openingValue }],
-        },
-      }, "post");
-      if (!posted.ok) {
-        toast("error", "تم حفظ بطاقة الصنف دون رصيد افتتاحي", posted.errors[0] ?? "تعذر ترحيل قيد المخزون.");
-        return;
-      }
-    }
     toast("success", "تمت إضافة الصنف", openingQuantity > 0 ? `${name} — رُحّل رصيده الافتتاحي محاسبياً` : name);
     setCode(""); setBarcode(""); setName(""); setCost("0"); setPrice("0"); setOpening("0"); setReorder("0");
   };
@@ -91,7 +72,7 @@ export function InventoryManager({ mode }: { mode: Mode }) {
       ? [{ acc: "1131", dr: value, cr: 0 }, { acc: "4202", dr: 0, cr: value }]
       : [{ acc: "5210", dr: value, cr: 0 }, { acc: "1131", dr: 0, cr: value }];
     const result = submitEntry({
-      date: new Date().toISOString().slice(0, 10),
+      date: localISODate(),
       desc: (stockAction === "stockIn" ? "زيادة مخزون" : "نقص مخزون") + " – " + item.name,
       type: "adjustment", cur: "YER", rate: 1, lines, auto: true,
       document: {
@@ -118,7 +99,7 @@ export function InventoryManager({ mode }: { mode: Mode }) {
     if (quantity > available) { toast("error", "الرصيد غير كافٍ", "كمية التحويل أكبر من رصيد المستودع المصدر."); return; }
     const value = Math.round(quantity * item.cost * 100) / 100;
     const result = submitEntry({
-      date: new Date().toISOString().slice(0, 10),
+      date: localISODate(),
       desc: "تحويل مخزون – " + item.name,
       type: "transfer", cur: "YER", rate: 1,
       lines: [{ acc: "1131", dr: value, cr: 0, memo: "إلى مستودع آخر" }, { acc: "1131", dr: 0, cr: value, memo: "من المستودع المصدر" }],
