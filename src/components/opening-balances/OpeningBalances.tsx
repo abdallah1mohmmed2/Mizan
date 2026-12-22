@@ -59,9 +59,8 @@ export function OpeningBalances() {
   const totals = entryTotals(parsed.filter((line) => line.acc || line.dr || line.cr));
   const balanced = Number.isFinite(totals.dr) && Number.isFinite(totals.cr) &&
     totals.dr > 0 && Math.abs(totals.diff) < 0.005;
-  const duplicate = entries.some((entry) =>
-    entry.type === "opening" && entry.date === date && entry.cur === cur
-  );
+  const openingKey = `opening:${date}:${cur}`;
+  const duplicate = entries.some((entry) => entry.type === "opening" && entry.openingKey === openingKey);
   const updateLine = (index: number, patch: Partial<OpeningLine>) =>
     setLines((current) => current.map((line, i) => i === index ? { ...line, ...patch } : line));
 
@@ -80,6 +79,7 @@ export function OpeningBalances() {
       rate: Number(rate),
       lines: parsed,
       auto: false,
+      openingKey,
     }, "post");
     setSaving(false);
     if (!result.ok) { setErrors(result.errors); return; }
