@@ -79,7 +79,10 @@ export const useApp = () => {
 };
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [entries, setEntries] = useState<JEntry[]>([]);\n  // Synchronous ledger snapshot: React state updates are deferred, but numbering must not be.\n  const entriesRef = useRef<JEntry[]>([]);\n  const commitEntries = useCallback((next: JEntry[]) => { entriesRef.current = next; setEntries(next); }, []);
+  const [entries, setEntries] = useState<JEntry[]>([]);
+  // Synchronous ledger snapshot: React state updates are deferred, but numbering must not be.
+  const entriesRef = useRef<JEntry[]>([]);
+  const commitEntries = useCallback((next: JEntry[]) => { entriesRef.current = next; setEntries(next); }, []);
   const [accounts, setAccounts] = useState<Account[]>(ACCOUNTS);
   const [parties, setParties] = useState<Party[]>([]);
   const [items, setItems] = useState<Item[]>([]);
@@ -203,7 +206,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateCompany: Ctx["updateCompany"] = useCallback((next) => {
     if (!next.name.trim()) return { ok: false, error: "اسم الشركة مطلوب." };
     if (!next.activity.trim()) return { ok: false, error: "النشاط التجاري مطلوب." };
-    if (!["YER", "SAR", "USD"].includes(next.baseCurrency)) return { ok: false, error: "العملة الأساسية غير مدعومة." };\n    if (next.baseCurrency !== company.baseCurrency) return { ok: false, error: "تغيير العملة الأساسية غير متاح حالياً؛ محرك الأستاذ والتقارير ما زال يعتمد الريال اليمني. لن نغيّر تصنيف الأرصدة أو القيود القديمة قبل تنفيذ ترحيل محاسبي كامل للعملة." };
+    if (!["YER", "SAR", "USD"].includes(next.baseCurrency)) return { ok: false, error: "العملة الأساسية غير مدعومة." };
+    if (next.baseCurrency !== company.baseCurrency) return { ok: false, error: "تغيير العملة الأساسية غير متاح حالياً؛ محرك الأستاذ والتقارير ما زال يعتمد الريال اليمني. لن نغيّر تصنيف الأرصدة أو القيود القديمة قبل تنفيذ ترحيل محاسبي كامل للعملة." };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(next.fiscalYearStart) || !Number.isFinite(Date.parse(next.fiscalYearStart + "T00:00:00Z")) || new Date(next.fiscalYearStart + "T00:00:00Z").toISOString().slice(0,10) !== next.fiscalYearStart) return { ok: false, error: "تاريخ بداية السنة المالية غير صالح." };
     setCompany({ ...next, name: next.name.trim(), activity: next.activity.trim(), branch: next.branch.trim(), phone: next.phone.trim(), address: next.address.trim(), user: next.user.trim(), role: next.role.trim() });
     return { ok: true };
@@ -326,7 +330,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [company.user, commitEntries]);
 
   const postDraft = useCallback((id: string) => {
-    const current = entriesRef.current;\n    const e = current.find((x) => x.id === id);
+    const current = entriesRef.current;
+    const e = current.find((x) => x.id === id);
     if (!e) return false;
     const errs = validateEntry({ date: e.date, desc: e.desc, type: e.type, cur: e.cur, rate: e.rate, lines: e.lines, auto: e.auto }, "post");
     if (errs.length) { toast("error", "تعذّر ترحيل القيد", errs[0]); return false; }
@@ -336,7 +341,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [entries, toast]);
 
   const reverseEntry = useCallback((id: string, reason?: string) => {
-    const current = entriesRef.current;\n    const original = current.find((entry) => entry.id === id);
+    const current = entriesRef.current;
+    const original = current.find((entry) => entry.id === id);
     if (!original) {
       toast("warn", "لا يمكن عكس هذا القيد", "القيد غير موجود.");
       return false;
