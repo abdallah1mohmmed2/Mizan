@@ -3,7 +3,7 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from "react";
-import { ACCOUNTS, COMPANY, DEFAULT_RATES, PARTIES, ITEMS, DEFAULT_WAREHOUSES, type Account, type CompanyProfile, type JEntry, type Party, type Item, type Warehouse } from "@/lib/demo-data";
+import { ACCOUNTS, COMPANY, DEFAULT_RATES, DEFAULT_WAREHOUSES, type Account, type CompanyProfile, type JEntry, type Party, type Item, type Warehouse } from "@/lib/demo-data";
 import { fmtMoney, type CurCode } from "@/lib/format";
 import { readLocalSnapshot, writeLocalSnapshot } from "@/lib/local-store";
 import {
@@ -138,7 +138,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (!valid) throw new Error("نسخة البيانات المحلية غير صالحة أو من إصدار غير مدعوم. أوقفنا الكتابة لحماية بياناتك.");
           const restoredAccounts = snapshot.accounts ? [...snapshot.accounts, ...ACCOUNTS.filter((account) => (account.code === "4202" || account.code === "5210") && !snapshot.accounts?.some((saved) => saved.code === account.code))] : ACCOUNTS;
           if (!Array.isArray(restoredAccounts) || restoredAccounts.some((a) => !a || typeof a.code !== "string" || !a.code.trim() || typeof a.name !== "string" || !a.name.trim() || !["asset", "liability", "equity", "revenue", "expense"].includes(a.type) || typeof a.leaf !== "boolean") || new Set(restoredAccounts.map((a) => a.code)).size !== restoredAccounts.length || restoredAccounts.some((a) => a.parent && !restoredAccounts.some((p) => p.code === a.parent && !p.leaf))) throw new Error("دليل الحسابات المحلي غير صالح. أوقفنا الكتابة لحماية البيانات.");
-          const restoredParties = snapshot.parties ?? PARTIES.map((party) => ({ ...party, active: true }));
+          // Older snapshots may not contain these registers. Never inject demo customers or products into a real company restore.\n          const restoredParties = snapshot.parties ?? [];
           if (!Array.isArray(restoredParties) || restoredParties.some((p) => !p || typeof p.id !== "string" || !p.id.trim() || typeof p.name !== "string" || !p.name.trim() || !["customer", "supplier"].includes(p.kind) || typeof p.city !== "string" || typeof p.phone !== "string" || (p.active !== undefined && typeof p.active !== "boolean") || (p.limit !== undefined && (!Number.isFinite(p.limit) || p.limit < 0))) || new Set(restoredParties.map((p) => p.id)).size !== restoredParties.length) throw new Error("قائمة العملاء والموردين المحلية غير صالحة. أوقفنا الكتابة لحماية البيانات.");
           registerParties(restoredParties);
           setParties(restoredParties);
@@ -147,7 +147,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setCompany(restoredCompany);
           registerAccounts(restoredAccounts);
           setAccounts(restoredAccounts);
-          const restoredItems = snapshot.items ?? ITEMS;
+          const restoredItems = snapshot.items ?? [];
           if (!Array.isArray(restoredItems) || restoredItems.some((item) => !item || typeof item.code !== "string" || !item.code.trim() || typeof item.name !== "string" || !item.name.trim() || typeof item.barcode !== "string" || typeof item.unit !== "string" || !item.unit.trim() || ![item.cost, item.price, item.stock, item.reorder].every((v) => Number.isFinite(v) && v >= 0)) || new Set(restoredItems.map((item) => item.code)).size !== restoredItems.length || new Set(restoredItems.map((item) => item.barcode).filter(Boolean)).size !== restoredItems.filter((item) => item.barcode).length) throw new Error("قائمة الأصناف المحلية غير صالحة. أوقفنا الكتابة لحماية البيانات.");
           const restoredWarehouses = snapshot.warehouses ?? DEFAULT_WAREHOUSES;
           if (!Array.isArray(restoredWarehouses) || restoredWarehouses.length === 0 || restoredWarehouses.some((warehouse) => !warehouse || typeof warehouse.id !== "string" || !warehouse.id.trim() || typeof warehouse.name !== "string" || !warehouse.name.trim() || typeof warehouse.location !== "string" || typeof warehouse.active !== "boolean") || new Set(restoredWarehouses.map((warehouse) => warehouse.id)).size !== restoredWarehouses.length) throw new Error("قائمة المستودعات المحلية غير صالحة. أوقفنا الكتابة لحماية البيانات.");
