@@ -240,7 +240,7 @@ test("إنشاء رصيد صنف افتتاحي ينتج مستند حركة و�
 
 test("إنشاء قيدين متتابعين من أحدث لقطة لا يكرر المعرّف أو الرقم", () => {
   const input = {
-    date: "2026-02-10", desc: "قيد متتابع", type: "journal" as const,
+    date: "2026-02-10", desc: "قيد متتابع", type: "manual" as const,
     cur: "YER" as const, rate: 1, auto: false,
     lines: [{ acc: "1101", dr: 100, cr: 0 }, { acc: "3101", dr: 0, cr: 100 }],
   };
