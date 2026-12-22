@@ -141,7 +141,7 @@ export interface SourceDocumentLine {
 }
 
 export interface SourceDocument {
-  kind: "sale" | "purchase" | "salesReturn" | "purchaseReturn" | "receipt" | "payment";
+  kind: "sale" | "purchase" | "salesReturn" | "purchaseReturn" | "receipt" | "payment" | "stockIn" | "stockOut" | "transfer";
   partyId: string;
   partyName: string;
   paidAmount: number;
@@ -150,6 +150,8 @@ export interface SourceDocument {
   warehouseId?: string;
   originalEntryId?: string;
   allocatedAmount?: number;
+  fromWarehouseId?: string;
+  toWarehouseId?: string;
   lines: SourceDocumentLine[];
 }
 
