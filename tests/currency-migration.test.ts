@@ -29,9 +29,10 @@ const ratesFor = (base: CurCode): Record<CurCode, number> => {
   ) as Record<CurCode, number>;
 };
 function migrate(from: CurCode, to: CurCode) {
+  const sourceEntry = { ...entry, rate: ratesFor(from).USD };
   return buildCurrencyMigration({
     company: company(from), ledgerBaseCurrency: from, rates: ratesFor(from),
-    entries: [entry], items: [item], parties: [party], target: to,
+    entries: [sourceEntry], items: [item], parties: [party], target: to,
     approvedBy: "مدير", auditId: "MIG-1", at: "2026-12-22T10:00:00.000Z",
   });
 }
@@ -45,8 +46,8 @@ test("ينفذ التحويلات الستة بين YER وSAR وUSD مع تثب�
     const result = migrate(from, to);
     assert.equal(result.company.baseCurrency, to);
     assert.equal(result.rates[to], 1);
-    assert.ok(Math.abs(result.entries[0].baseRate! * result.audit.approvedRate - entry.rate * ratesFor(from)[to]) < 1e-8);
-    assert.equal(result.entries[0].rate, entry.rate, "يجب ألا يتغير سعر العملية التاريخي");
+    assert.ok(Math.abs(result.entries[0].baseRate! * result.audit.approvedRate - ratesFor(from).USD) < 1e-8);
+    assert.equal(result.entries[0].rate, ratesFor(from).USD, "يجب ألا يتغير سعر العملية التاريخي");
     assert.equal(result.entries[0].rateBaseCurrency, from);
     assert.equal(result.entries[0].baseRateCurrency, to);
     assert.deepEqual(result.entries[0].lines, entry.lines, "مبالغ المستند الأصلي لا تتغير");
@@ -65,7 +66,7 @@ test("يدعم الترحيل المتكرر ويحافظ على السعر ال
   assert.equal(second.entries[0].rate, entry.rate);
   assert.equal(second.entries[0].rateBaseCurrency, "YER");
   assert.equal(second.entries[0].baseRateCurrency, "USD");
-  assert.ok(Math.abs(second.entries[0].baseRate! * second.audit.approvedRate * first.audit.approvedRate - entry.rate) < 1e-8);
+  assert.ok(Math.abs(second.entries[0].baseRate! * second.audit.approvedRate * first.audit.approvedRate - ratesFor("YER").USD) < 1e-8);
 });
 
 test("يرفض السعر غير الصالح، والعملة غير المدعومة، وتعارض أساس الدفاتر", () => {

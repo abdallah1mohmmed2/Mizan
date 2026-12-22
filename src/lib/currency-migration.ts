@@ -1,4 +1,4 @@
-import type { Account, CompanyProfile, Item, JEntry, Party } from "./demo-data";
+import type { CompanyProfile, Item, JEntry, Party } from "./demo-data";
 import type { CurCode } from "./format";
 
 export interface CurrencyMigrationAudit {
