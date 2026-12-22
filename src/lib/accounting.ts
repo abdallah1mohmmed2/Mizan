@@ -214,7 +214,7 @@ export function validateEntry(inp: EntryInput, mode: "post" | "draft"): string[]
     if (t.dr <= 0) errs.push("إجمالي القيد يجب أن يكون أكبر من صفر.");
     if (Math.abs(t.diff) >= 0.005)
       errs.push(`القيد غير متوازن: المدين ${t.dr.toLocaleString("en-US")} والدائن ${t.cr.toLocaleString("en-US")} (الفرق ${Math.abs(t.diff).toLocaleString("en-US")}). لا يمكن ترحيل قيد غير متوازن.`);
-    if (inp.date && inp.date <= CLOSED_THROUGH)
+    if (inp.type !== "opening" && inp.date && inp.date <= CLOSED_THROUGH)
       errs.push(`الفترة المالية حتى ${CLOSED_THROUGH} مقفلة. استخدم قيد تسوية في فترة مفتوحة.`);
   }
   return errs;
