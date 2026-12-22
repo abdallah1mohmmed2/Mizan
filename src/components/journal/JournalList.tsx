@@ -6,12 +6,12 @@ import { useApp } from "../AppProvider";
 import { Badge, Btn, Panel } from "../ui/ui";
 import { DataTable, type Col } from "../ui/DataTable";
 import { entryTotalBase, TYPE_LABEL } from "@/lib/accounting";
-import { fmtDate } from "@/lib/format";
+import { CURRENCIES, fmtDate } from "@/lib/format";
 import type { JEntry } from "@/lib/demo-data";
 
 /** عرض مبدئي لقائمة القيود (نفس مكوّن الجدول المستخدم في لوحة التحكم) – الوحدة الكاملة في المرحلة 2 */
 export function JournalList() {
-  const { entries, money, openModal } = useApp();
+  const { entries, money, openModal, company } = useApp();
   const rows = useMemo(() => [...entries].sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id)), [entries]);
   const cols: Col<JEntry>[] = [
     { key: "date", header: "التاريخ", render: (e) => <span className="num text-xs">{fmtDate(e.date)}</span>, sort: (e) => e.date + e.id, csv: (e) => e.date },

@@ -70,7 +70,7 @@ function NewMenu() {
 
 function CurrencyMenu() {
   const { open, setOpen, ref } = usePopover();
-  const { displayCur, setDisplayCur, rates, setRate, toast } = useApp();
+  const { displayCur, setDisplayCur, rates, setRate, toast, company } = useApp();
   return (
     <div ref={ref} className="relative hidden sm:block">
       <button onClick={() => setOpen(!open)} aria-expanded={open} title="عملة العرض وأسعار الصرف"
@@ -88,7 +88,7 @@ function CurrencyMenu() {
               </button>
             ))}
           </div>
-          <div className="mb-1 text-xs font-bold text-navy-900">أسعار الصرف (مقابل العملة الأساسية: ريال يمني)</div>
+          <div className="mb-1 text-xs font-bold text-navy-900">أسعار الصرف (مقابل العملة الأساسية: {CURRENCIES[company.baseCurrency].name})</div>
           {(["SAR", "USD"] as CurCode[]).map((c) => (
             <div key={c} className="mb-1.5 flex items-center gap-2 text-xs">
               <span className="w-24 text-muted">1 {CURRENCIES[c].name}</span>
