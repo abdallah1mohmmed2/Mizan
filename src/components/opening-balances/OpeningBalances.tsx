@@ -31,7 +31,7 @@ const validISODate = (value: string) =>
 
 export function OpeningBalances() {
   const { accounts, entries, company, rates, submitEntry, toast, storageReady, storageError } = useApp();
-  const [date, setDate] = useState("2026-01-01");
+  const [date, setDate] = useState("");
   const [cur, setCur] = useState<CurCode>("YER");
   const [rate, setRate] = useState("1");
   const [description, setDescription] = useState("قيد الأرصدة الافتتاحية");
@@ -109,7 +109,7 @@ export function OpeningBalances() {
               {CUR_CODES.map((code) => <option key={code} value={code}>{CURRENCIES[code].name}</option>)}
             </select>
           </Field>
-          <Field label="سعر الصرف المحفوظ" hint={cur === "YER" ? "العملة المرجعية" : "يُحفظ داخل القيد ولا يتغير بتعديل الأسعار لاحقاً"}>
+          <Field label="سعر الصرف المحفوظ" hint={cur === "YER" ? "عملة الأساس المحاسبية الحالية" : "يُحفظ داخل القيد ولا يتغير بتعديل الأسعار لاحقاً"}>
             <input type="number" min="0.000001" step="any" value={rate} onChange={(e) => setRate(e.target.value)} className={inputClass} disabled={!storageReady || saving || cur === "YER"} />
           </Field>
           <Field label="بيان القيد" className="md:col-span-3">
@@ -174,7 +174,7 @@ export function OpeningBalances() {
       </Panel>
 
       <div className="rounded-lg border border-blue-200 bg-blue-soft p-3 text-xs leading-relaxed text-blue-mid">
-        <b>تنبيه محاسبي:</b> لن ينشئ النظام حساباً مقابلاً أو يضيف فرقاً تلقائياً. أدخل جميع الأرصدة الفعلية، بما فيها رأس المال أو حقوق الملكية عند انطباقها، حتى يتساوى المدين والدائن. لإدخال عملة أخرى، أنشئ قيداً مستقلاً بنفس التاريخ وبالعملة المطلوبة. تُستخدم قائمة العملاء والموردين المسجلة حالياً في النظام.
+        <b>تنبيه محاسبي:</b> لن ينشئ النظام حساباً مقابلاً أو يضيف فرقاً تلقائياً. أدخل جميع الأرصدة الفعلية، بما فيها رأس المال أو حقوق الملكية عند انطباقها، حتى يتساوى المدين والدائن. لإدخال عملة أخرى، أنشئ قيداً مستقلاً بنفس التاريخ وبالعملة المطلوبة. يحوّل المحرك حالياً التقارير إلى الريال اليمني كأساس محاسبي. تُستخدم قائمة العملاء والموردين المسجلة حالياً في النظام.
       </div>
     </div>
   );
