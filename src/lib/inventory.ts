@@ -11,8 +11,15 @@ export function itemWarehouseBalance(
   for (const entry of entries) {
     if (entry.status !== "posted" || !entry.document || entry.document.warehouseId !== warehouseId) continue;
     const kind = entry.document.kind;
-    const direction = kind === "purchase" || kind === "salesReturn" ? 1
-      : kind === "sale" || kind === "purchaseReturn" ? -1 : 0;
+    const direction = kind === "purchase" || kind === "salesReturn" || kind === "stockIn" ? 1
+      : kind === "sale" || kind === "purchaseReturn" || kind === "stockOut" ? -1 : 0;
+    if (kind === "transfer") {
+      for (const line of entry.document.lines) if (line.itemCode === itemCode) {
+        if (entry.document.fromWarehouseId === warehouseId) balance -= line.quantity;
+        if (entry.document.toWarehouseId === warehouseId) balance += line.quantity;
+      }
+      continue;
+    }
     if (!direction) continue;
     for (const line of entry.document.lines) {
       if (line.itemCode === itemCode) balance += direction * line.quantity;
