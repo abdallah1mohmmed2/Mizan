@@ -1,0 +1,139 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type { JEntry, JLine, SourceDocument } from "@/lib/demo-data";
+import { accountBalance, entryTotals, partyBalances, validateEntry } from "@/lib/accounting";
+import { itemTotalBalance } from "@/lib/inventory";
+
+const warehouse = { id: "WH-TEST", name: "مستودع الاختبار", location: "", active: true };
+const item = { code: "T-001", barcode: "", name: "صنف اختبار", unit: "قطعة", cost: 60, price: 100, stock: 0, reorder: 0, sold: 0, prevSold: 0, active: true };
+const customerId = "TEST-CUSTOMER";
+const supplierId = "TEST-SUPPLIER";
+
+function entry(
+  id: string,
+  type: JEntry["type"],
+  lines: JLine[],
+  document?: SourceDocument,
+  reversedBy?: string,
+): JEntry {
+  return {
+    id, no: id, date: "2026-02-10", desc: id, type, cur: "YER", rate: 1,
+    lines, status: "posted", auto: true, user: "test", document, reversedBy,
+  };
+}
+function doc(
+  kind: SourceDocument["kind"],
+  partyId: string,
+  lines: SourceDocument["lines"],
+  originalEntryId?: string,
+): SourceDocument {
+  return {
+    kind, partyId, partyName: partyId, paidAmount: 0, dueAmount: 0,
+    warehouseId: warehouse.id, originalEntryId, lines,
+  };
+}
+function balanced(e: JEntry) {
+  assert.equal(entryTotals(e.lines).diff, 0, `القيد ${e.id} غير متوازن`);
+}
+function reverse(original: JEntry, id: string): JEntry {
+  return entry(id, "reversal", original.lines.map((line) => ({
+    ...line, dr: line.cr, cr: line.dr,
+  })));
+}
+function stock(entries: JEntry[]) {
+  return itemTotalBalance(entries, [item], [warehouse], item.code);
+}
+function inventoryLedger(entries: JEntry[]) {
+  return accountBalance(entries, "1131");
+}
+
+test("تطابق الأستاذ والمخزون وذمم الأطراف خلال الشراء والبيع والمرتجعات والسداد والعكس", () => {
+  const purchase = entry("PUR-1", "purchase", [
+    { acc: "1131", dr: 1200, cr: 0 },
+    { acc: "2101", dr: 0, cr: 1200, party: supplierId },
+  ], doc("purchase", supplierId, [{
+    itemCode: item.code, itemName: item.name, unit: item.unit,
+    quantity: 20, unitPrice: 60, lineTotal: 1200,
+  }]));
+  const purchaseReturn = entry("PR-1", "return", [
+    { acc: "2101", dr: 120, cr: 0, party: supplierId },
+    { acc: "1131", dr: 0, cr: 120 },
+  ], doc("purchaseReturn", supplierId, [{
+    itemCode: item.code, itemName: item.name, unit: item.unit,
+    quantity: 2, unitPrice: 60, lineTotal: 120,
+  }], purchase.id));
+  const sale = entry("INV-1", "sales", [
+    { acc: "1121", dr: 1000, cr: 0, party: customerId },
+    { acc: "4101", dr: 0, cr: 1000 },
+    { acc: "5101", dr: 600, cr: 0 },
+    { acc: "1131", dr: 0, cr: 600 },
+  ], doc("sale", customerId, [{
+    itemCode: item.code, itemName: item.name, unit: item.unit,
+    quantity: 10, unitPrice: 100, lineTotal: 1000, costTotal: 600,
+  }]));
+  const salesReturn = entry("SR-1", "return", [
+    { acc: "4102", dr: 100, cr: 0 },
+    { acc: "1121", dr: 0, cr: 100, party: customerId },
+    { acc: "1131", dr: 60, cr: 0 },
+    { acc: "5101", dr: 0, cr: 60 },
+  ], doc("salesReturn", customerId, [{
+    itemCode: item.code, itemName: item.name, unit: item.unit,
+    quantity: 1, unitPrice: 100, lineTotal: 100, costTotal: 60,
+  }], sale.id));
+  const receipt = entry("RV-1", "receipt", [
+    { acc: "1101", dr: 400, cr: 0 },
+    { acc: "1121", dr: 0, cr: 400, party: customerId },
+  ], {
+    ...doc("receipt", customerId, [], sale.id), allocatedAmount: 400,
+  });
+
+  const base = [purchase, purchaseReturn, sale, salesReturn, receipt];
+  base.forEach(balanced);
+  assert.equal(stock(base), 9, "المخزون بعد الشراء والبيع والمرتجعين");
+  assert.equal(inventoryLedger(base), 540, "قيمة المخزون في الأستاذ يجب أن تساوي 9 × 60");
+  assert.equal(partyBalances(base, "customer").get(customerId), 500);
+  assert.equal(partyBalances(base, "supplier").get(supplierId), 1080);
+
+  const receiptReversal = reverse(receipt, "REV-RV-1");
+  balanced(receiptReversal);
+  const afterReceiptReversal = [...base, receiptReversal];
+  assert.equal(partyBalances(afterReceiptReversal, "customer").get(customerId), 900);
+  assert.equal(stock(afterReceiptReversal), 9);
+  assert.equal(inventoryLedger(afterReceiptReversal), 540);
+
+  const salesReturnReversal = reverse(salesReturn, "REV-SR-1");
+  const afterSalesReturnReversal = [
+    ...base.map((e) => e.id === salesReturn.id ? { ...e, reversedBy: salesReturnReversal.id } : e),
+    receiptReversal, salesReturnReversal,
+  ];
+  assert.equal(stock(afterSalesReturnReversal), 8);
+  assert.equal(inventoryLedger(afterSalesReturnReversal), 480);
+  assert.equal(partyBalances(afterSalesReturnReversal, "customer").get(customerId), 1000);
+
+  const saleReversal = reverse(sale, "REV-INV-1");
+  const afterSaleReversal = [
+    ...afterSalesReturnReversal.map((e) => e.id === sale.id ? { ...e, reversedBy: saleReversal.id } : e),
+    saleReversal,
+  ];
+  assert.equal(stock(afterSaleReversal), 18);
+  assert.equal(inventoryLedger(afterSaleReversal), 1080);
+  assert.equal(partyBalances(afterSaleReversal, "customer").get(customerId), 0);
+
+  const purchaseReturnReversal = reverse(purchaseReturn, "REV-PR-1");
+  const finalEntries = [
+    ...afterSaleReversal.map((e) => e.id === purchaseReturn.id ? { ...e, reversedBy: purchaseReturnReversal.id } : e),
+    purchaseReturnReversal,
+  ];
+  assert.equal(stock(finalEntries), 20);
+  assert.equal(inventoryLedger(finalEntries), 1200);
+  assert.equal(partyBalances(finalEntries, "supplier").get(supplierId), 1200);
+});
+
+test("يرفض النظام أي قيد عكسي غير متوازن قبل الترحيل", () => {
+  const invalid = {
+    date: "2026-02-10", desc: "اختبار قيد غير متوازن", type: "reversal" as const,
+    cur: "YER" as const, rate: 1, auto: true,
+    lines: [{ acc: "1131", dr: 10, cr: 0 }, { acc: "3101", dr: 0, cr: 9 }],
+  };
+  assert.ok(validateEntry(invalid, "post").some((message) => message.includes("غير متوازن")));
+});
