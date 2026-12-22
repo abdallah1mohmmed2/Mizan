@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Plus, Trash2, Printer, FileText, Save } from "lucide-react";
+import { Plus, Trash2, Printer, FileText, Save } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
-import { ITEMS, type Item, type SourceDocumentLine } from "@/lib/demo-data";
+import { ITEMS, type SourceDocumentLine } from "@/lib/demo-data";
 import { CURRENCIES, CUR_CODES, fmtDate, fmtMoney, round2, type CurCode } from "@/lib/format";
 
 type InvoiceKind = "sale" | "purchase";
