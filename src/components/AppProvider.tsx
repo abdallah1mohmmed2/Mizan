@@ -216,7 +216,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
     setEntries((es) => [...es, entry]);
     return { ok: true, errors: [], entry };
-  }, [entries]);
+  }, [entries, company.user]);
 
   const postDraft = useCallback((id: string) => {
     const e = entries.find((x) => x.id === id);
