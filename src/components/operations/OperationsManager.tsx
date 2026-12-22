@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { fmtDate, fmtMoney, round2 } from "@/lib/format";
 import type { JEntry, SourceDocumentLine } from "@/lib/demo-data";
+import { itemWarehouseBalance } from "@/lib/inventory";
 
 type Mode = "returns" | "vouchers";
 type InvoiceEntry = JEntry & { document: NonNullable<JEntry["document"]> };
@@ -28,7 +29,7 @@ function returnedQuantity(entries: JEntry[], invoice: InvoiceEntry, itemCode: st
 }
 
 export function OperationsManager({ mode }: { mode: Mode }) {
-  const { entries, accounts, submitEntry, toast, storageReady, storageError } = useApp();
+  const { entries, accounts, items, warehouses, submitEntry, toast, storageReady, storageError } = useApp();
   const [invoiceId, setInvoiceId] = useState("");
   const [date, setDate] = useState(today);
   const [quantities, setQuantities] = useState<Record<number, string>>({});
@@ -52,7 +53,8 @@ export function OperationsManager({ mode }: { mode: Mode }) {
 
   const returnLines = invoice?.document.lines.map((line, index) => {
     const already = returnedQuantity(entries, invoice, line.itemCode);
-    const remaining = Math.max(0, round2(line.quantity - already));
+    const precedingSameItem = invoice.document.lines.slice(0, index).filter((candidate) => candidate.itemCode === line.itemCode).reduce((sum, candidate) => sum + candidate.quantity, 0);
+    const remaining = Math.max(0, round2(line.quantity - Math.max(0, already - precedingSameItem)));
     const quantity = Math.min(Math.max(0, Number(quantities[index] ?? "0") || 0), remaining);
     const unitCost = line.costTotal !== undefined && line.quantity > 0 ? line.costTotal / line.quantity : 0;
     return {
@@ -73,6 +75,7 @@ export function OperationsManager({ mode }: { mode: Mode }) {
     if (!date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z"))) nextErrors.push("تاريخ العملية غير صالح.");
     if (returnTotal <= 0) nextErrors.push("أدخل كمية مرتجعة واحدة على الأقل.");
     if (returnLines.some((line) => line.quantity > line.remaining)) nextErrors.push("الكمية المرتجعة تتجاوز الكمية المتبقية من الفاتورة.");
+    if (!isSales && returnLines.some((line) => line.quantity > 0 && itemWarehouseBalance(entries, items, warehouses, line.source.itemCode, invoice!.document.warehouseId ?? warehouses[0]?.id ?? "") < line.quantity)) nextErrors.push("لا يمكن إرجاع كمية شراء أكبر من الرصيد الموجود حالياً في المستودع.");
     if (nextErrors.length) { setErrors(nextErrors); return; }
     const docLines: SourceDocumentLine[] = returnLines.filter((line) => line.quantity > 0).map((line) => ({
       itemCode: line.source.itemCode, itemName: line.source.itemName, unit: line.source.unit,
