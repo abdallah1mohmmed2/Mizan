@@ -1,5 +1,5 @@
 import {
-  ACCOUNTS, CLOSED_THROUGH, DEMO_TODAY, FISCAL_START, ITEMS, PARTIES,
+  ACCOUNTS, FISCAL_START, ITEMS, PARTIES,
   type Account, type JEntry, type JLine, type EntryType,
 } from "./demo-data";
 import { AR_MONTHS, CURRENCIES, round2, type CurCode } from "./format";
@@ -97,14 +97,19 @@ export function partyBalances(es: JEntry[], kind: "customer" | "supplier"): Map<
 export type PeriodKey = "month" | "lastMonth" | "ytd";
 const pad = (n: number) => String(n).padStart(2, "0");
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const todayISO = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
 
 export function rangeFor(p: PeriodKey): { cur: Range; prev: Range | null; label: string } {
-  const [y, m, d] = DEMO_TODAY.split("-").map(Number);
-  if (p === "ytd") return { cur: { from: FISCAL_START, to: DEMO_TODAY }, prev: null, label: "منذ بداية السنة المالية" };
+  const today = todayISO();
+  const [y, m, d] = today.split("-").map(Number);
+  if (p === "ytd") return { cur: { from: FISCAL_START, to: today }, prev: null, label: "منذ بداية السنة المالية" };
   if (p === "month") {
     const pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
     return {
-      cur: { from: `${y}-${pad(m)}-01`, to: DEMO_TODAY },
+      cur: { from: `${y}-${pad(m)}-01`, to: today },
       prev: { from: `${py}-${pad(pm)}-01`, to: `${py}-${pad(pm)}-${pad(Math.min(d, lastDay(py, pm)))}` },
       label: `${AR_MONTHS[m - 1]} ${y} (حتى ${d})`,
     };
@@ -145,7 +150,7 @@ export function pctChange(cur: number, prev: number | undefined): number | null 
 }
 
 export function dailySales(es: JEntry[], days = 14): { date: string; value: number }[] {
-  const end = Date.parse(`${DEMO_TODAY}T00:00:00Z`);
+  const end = Date.parse(`${todayISO()}T00:00:00Z`);
   const out: { date: string; value: number }[] = [];
   for (let i = days - 1; i >= 0; i--) {
     const date = new Date(end - i * 86_400_000).toISOString().slice(0, 10);
@@ -156,7 +161,7 @@ export function dailySales(es: JEntry[], days = 14): { date: string; value: numb
 }
 
 export function monthlySeries(es: JEntry[]) {
-  const [y, m] = DEMO_TODAY.split("-").map(Number);
+  const [y, m] = todayISO().split("-").map(Number);
   const out: { label: string; revenue: number; expenses: number; profit: number; range: Range }[] = [];
   for (let i = 1; i <= m; i++) {
     const range = { from: `${y}-${pad(i)}-01`, to: `${y}-${pad(i)}-${lastDay(y, i)}` };
@@ -220,8 +225,7 @@ export function validateEntry(inp: EntryInput, mode: "post" | "draft"): string[]
     if (t.dr <= 0) errs.push("إجمالي القيد يجب أن يكون أكبر من صفر.");
     if (Math.abs(t.diff) >= 0.005)
       errs.push(`القيد غير متوازن: المدين ${t.dr.toLocaleString("en-US")} والدائن ${t.cr.toLocaleString("en-US")} (الفرق ${Math.abs(t.diff).toLocaleString("en-US")}). لا يمكن ترحيل قيد غير متوازن.`);
-    if (inp.type !== "opening" && inp.date && inp.date <= CLOSED_THROUGH)
-      errs.push(`الفترة المالية حتى ${CLOSED_THROUGH} مقفلة. استخدم قيد تسوية في فترة مفتوحة.`);
+
   }
   return errs;
 }
@@ -371,10 +375,10 @@ export function buildAlerts(es: JEntry[]): AppAlert[] {
   const low = ITEMS.filter((i) => i.stock <= i.reorder);
   if (low.length)
     out.push({ id: "low-stock", level: "warn", title: `${low.length} أصناف وصلت لحد إعادة الطلب`, detail: low.map((i) => i.name).slice(0, 3).join("، ") + (low.length > 3 ? " …" : ""), target: { kind: "kpi", key: "inventory" } });
-  const hasDepr = posted(es).some((e) => e.type === "depreciation" && e.date.startsWith(DEMO_TODAY.slice(0, 7)));
+  const hasDepr = posted(es).some((e) => e.type === "depreciation" && e.date.startsWith(todayISO().slice(0, 7)));
   if (!hasDepr)
     out.push({ id: "depr", level: "info", title: "قيد الإهلاك الشهري لم يُنشأ بعد", detail: "يُنشأ قيد إهلاك الأصول الثابتة آلياً في نهاية الشهر الحالي." });
-  out.push({ id: "period", level: "info", title: "الفترات المالية", detail: `الفترات حتى ${CLOSED_THROUGH} مقفلة. فترات فبراير–مايو مفتوحة.` });
+  out.push({ id: "period", level: "info", title: "الفترات المالية", detail: "إدارة إقفال الفترات المالية لم تُفعّل بعد؛ لا يفرض النظام تاريخ إقفال تجريبياً على القيود." });
   return out;
 }
 
