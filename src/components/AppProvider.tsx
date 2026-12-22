@@ -142,6 +142,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setEntries(snapshot.entries);
           setRates(snapshot.rates);
           setDisplayCur(snapshot.displayCur);
+        } else {
+          // A genuinely new local company starts with an empty party register.
+          registerParties([]);
+          setParties([]);
         }
         setStorageError(null);
         setStorageReady(true);
