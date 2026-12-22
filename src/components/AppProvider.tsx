@@ -3,7 +3,7 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode,
 } from "react";
-import { ACCOUNTS, COMPANY, DEFAULT_RATES, SEED_ENTRIES, type Account, type CompanyProfile, type JEntry } from "@/lib/demo-data";
+import { ACCOUNTS, COMPANY, DEFAULT_RATES, type Account, type CompanyProfile, type JEntry } from "@/lib/demo-data";
 import { fmtMoney, type CurCode } from "@/lib/format";
 import { readLocalSnapshot, writeLocalSnapshot } from "@/lib/local-store";
 import {
@@ -70,7 +70,7 @@ export const useApp = () => {
 };
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [entries, setEntries] = useState<JEntry[]>(SEED_ENTRIES);
+  const [entries, setEntries] = useState<JEntry[]>([]);
   const [accounts, setAccounts] = useState<Account[]>(ACCOUNTS);
   const [company, setCompany] = useState<CompanyProfile>({ ...COMPANY, activity: "تجارة عامة", phone: "", address: "", baseCurrency: "YER", fiscalYearStart: "2026-01-01" });
   const [rates, setRates] = useState(DEFAULT_RATES);
@@ -203,6 +203,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const submitEntry: Ctx["submitEntry"] = useCallback((inp, mode) => {
     const errors = validateEntry(inp, mode);
+    if (inp.type === "opening" && entries.some((entry) =>
+      entry.type === "opening" && entry.date === inp.date && entry.cur === inp.cur
+    )) errors.push("يوجد قيد افتتاحي مسجل بالفعل لهذا التاريخ وهذه العملة. افتح القيد الموجود بدلاً من تكراره.");
     if (errors.length) return { ok: false, errors };
     const lines = inp.lines.filter((l) => l.acc);
     const prefix = TYPE_PREFIX[inp.type];
