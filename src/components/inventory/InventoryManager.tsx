@@ -8,7 +8,7 @@ import { fmtMoney, localISODate } from "@/lib/format";
 type Mode = "items" | "inventory";
 
 export function InventoryManager({ mode }: { mode: Mode }) {
-  const { items, warehouses, entries, addItem, addWarehouse, submitEntry, toast, storageReady, storageError } = useApp();
+  const { items, warehouses, entries, company, addItem, addWarehouse, submitEntry, toast, storageReady, storageError } = useApp();
   const [code, setCode] = useState("");
   const [barcode, setBarcode] = useState("");
   const [name, setName] = useState("");
@@ -46,7 +46,7 @@ export function InventoryManager({ mode }: { mode: Mode }) {
       return;
     }
     const openingEntry = openingQuantity > 0 && openingWarehouse
-      ? buildStockOpeningEntry({ code, name, unit, quantity: openingQuantity, unitCost, warehouseId: openingWarehouse.id, date: localISODate() })
+      ? buildStockOpeningEntry({ code, name, unit, quantity: openingQuantity, unitCost, warehouseId: openingWarehouse.id, date: localISODate(), currency: company.baseCurrency })
       : undefined;
     const result = addItem({
       code, barcode, name, unit, cost: unitCost, price: Number(price),
@@ -74,7 +74,7 @@ export function InventoryManager({ mode }: { mode: Mode }) {
     const result = submitEntry({
       date: localISODate(),
       desc: (stockAction === "stockIn" ? "زيادة مخزون" : "نقص مخزون") + " – " + item.name,
-      type: "adjustment", cur: "YER", rate: 1, lines, auto: true,
+      type: "adjustment", cur: company.baseCurrency, rate: 1, lines, auto: true,
       document: {
         kind: stockAction, partyId: "", partyName: "تسوية مخزون", paidAmount: 0, dueAmount: 0,
         warehouseId: stockWarehouseId,
