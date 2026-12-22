@@ -57,11 +57,9 @@ export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
         errs.push(`إجمالي الكمية المطلوبة من «${item.name}» يتجاوز الرصيد المتاح في المستودع المحدد.`);
       }
     }
-    if (false) {
-    });
     if (pay === "credit" && !p) errs.push(`يرجى اختيار ${sale ? "عميلاً" : "مورداً"} نشطاً للفاتورة الآجلة.`);
     if (!availableWarehouses.some((w) => w.id === warehouseId)) errs.push("اختر مستودعاً نشطاً.");
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z")) ||
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z")) ||
       new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date) errs.push("تاريخ الفاتورة غير صالح.");
     if (pay === "cash" && !cashAccounts.some((a) => a.code === cash)) errs.push("اختر صندوقاً أو بنكاً نشطاً.");
     if (overLimit && !override) errs.push("هذه الفاتورة تتجاوز حد الائتمان للعميل. أكّد التجاوز بصلاحية المدير للمتابعة.");
