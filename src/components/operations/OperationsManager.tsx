@@ -62,7 +62,7 @@ export function OperationsManager({ mode }: { mode: Mode }) {
       lineTotal: round2(quantity * line.unitPrice),
       costTotal: round2(quantity * unitCost),
     };
-  }) ?? [];
+  }) : [];
   const returnTotal = round2(returnLines.reduce((sum, line) => sum + line.lineTotal, 0));
   const returnCost = round2(returnLines.reduce((sum, line) => sum + line.costTotal, 0));
   const invoiceRemaining = invoice ? Math.max(0, round2(invoice.document.dueAmount - allocatedToInvoice(entries, invoice))) : 0;
