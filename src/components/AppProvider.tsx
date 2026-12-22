@@ -341,7 +341,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setEntries((es) => es.map((x) => (x.id === id ? { ...x, status: "posted" } : x)));
     toast("success", "تم ترحيل القيد", `القيد ${e.no} أصبح مرحّلاً ولا يمكن تعديله.`);
     return true;
-  }, [entries, toast, company.user]);
+  }, [entries, toast]);
 
   const reverseEntry = useCallback((id: string, reason?: string) => {
     const original = entries.find((entry) => entry.id === id);
@@ -369,7 +369,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ]);
     toast("success", "تم إنشاء القيد العكسي", `${reversal.no} يعكس ${original.no}. القيد الأصلي محفوظ دون تعديل.`);
     return true;
-  }, [entries, toast]);
+  }, [entries, toast, company.user]);
 
   const openModal = useCallback((m: ModalState) => { setQuickSheet(false); setPalette(false); setModals((s) => [...s, m]); }, []);
   const closeModal = useCallback(() => setModals((s) => s.slice(0, -1)), []);
