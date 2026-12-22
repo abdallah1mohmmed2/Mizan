@@ -3,7 +3,7 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode,
 } from "react";
-import { ACCOUNTS, COMPANY, DEFAULT_RATES, PARTIES, type Account, type CompanyProfile, type JEntry, type Party } from "@/lib/demo-data";
+import { ACCOUNTS, COMPANY, DEFAULT_RATES, PARTIES, ITEMS, DEFAULT_WAREHOUSES, type Account, type CompanyProfile, type JEntry, type Party, type Item, type Warehouse } from "@/lib/demo-data";
 import { fmtMoney, type CurCode } from "@/lib/format";
 import { readLocalSnapshot, writeLocalSnapshot } from "@/lib/local-store";
 import {
@@ -26,6 +26,11 @@ interface Ctx {
   entries: JEntry[];
   accounts: Account[];
   parties: Party[];
+  items: Item[];
+  warehouses: Warehouse[];
+  addItem: (item: Omit<Item, "sold" | "prevSold">) => { ok: boolean; error?: string };
+  updateItem: (code: string, item: Omit<Item, "sold" | "prevSold">) => { ok: boolean; error?: string };
+  addWarehouse: (warehouse: Omit<Warehouse, "id" | "active">) => { ok: boolean; error?: string };
   addParty: (party: Omit<Party, "id">) => { ok: boolean; error?: string };
   updateParty: (id: string, patch: Pick<Party, "name" | "city" | "phone" | "limit" | "cur">) => { ok: boolean; error?: string };
   setPartyActive: (id: string, active: boolean) => { ok: boolean; error?: string };
@@ -77,6 +82,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<JEntry[]>([]);
   const [accounts, setAccounts] = useState<Account[]>(ACCOUNTS);
   const [parties, setParties] = useState<Party[]>([]);
+  const [items, setItems] = useState<Item[]>([]);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(DEFAULT_WAREHOUSES);
   const [company, setCompany] = useState<CompanyProfile>({ ...COMPANY, activity: "تجارة عامة", phone: "", address: "", baseCurrency: "YER", fiscalYearStart: "2026-01-01" });
   const [rates, setRates] = useState(DEFAULT_RATES);
   const [displayCur, setDisplayCur] = useState<CurCode>("YER");
@@ -120,7 +127,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return true;
           });
           const valid =
-            (snapshot.schemaVersion === 1 || snapshot.schemaVersion === 2 || snapshot.schemaVersion === 3 || snapshot.schemaVersion === 4) &&
+            (snapshot.schemaVersion === 1 || snapshot.schemaVersion === 2 || snapshot.schemaVersion === 3 || snapshot.schemaVersion === 4 || snapshot.schemaVersion === 5) &&
             entriesValid &&
             snapshot.rates &&
             Number.isFinite(snapshot.rates.YER) && snapshot.rates.YER > 0 &&
@@ -139,6 +146,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setCompany(restoredCompany);
           registerAccounts(restoredAccounts);
           setAccounts(restoredAccounts);
+          const restoredItems = snapshot.items ?? ITEMS;
+          if (!Array.isArray(restoredItems) || restoredItems.some((item) => !item || typeof item.code !== "string" || !item.code.trim() || typeof item.name !== "string" || !item.name.trim() || typeof item.barcode !== "string" || typeof item.unit !== "string" || !item.unit.trim() || ![item.cost, item.price, item.stock, item.reorder].every((v) => Number.isFinite(v) && v >= 0)) || new Set(restoredItems.map((item) => item.code)).size !== restoredItems.length || new Set(restoredItems.map((item) => item.barcode).filter(Boolean)).size !== restoredItems.filter((item) => item.barcode).length) throw new Error("قائمة الأصناف المحلية غير صالحة. أوقفنا الكتابة لحماية البيانات.");
+          const restoredWarehouses = snapshot.warehouses ?? DEFAULT_WAREHOUSES;
+          if (!Array.isArray(restoredWarehouses) || restoredWarehouses.length === 0 || restoredWarehouses.some((warehouse) => !warehouse || typeof warehouse.id !== "string" || !warehouse.id.trim() || typeof warehouse.name !== "string" || !warehouse.name.trim() || typeof warehouse.location !== "string" || typeof warehouse.active !== "boolean") || new Set(restoredWarehouses.map((warehouse) => warehouse.id)).size !== restoredWarehouses.length) throw new Error("قائمة المستودعات المحلية غير صالحة. أوقفنا الكتابة لحماية البيانات.");
+          setItems(restoredItems);
+          setWarehouses(restoredWarehouses);
           setEntries(snapshot.entries);
           setRates(snapshot.rates);
           setDisplayCur(snapshot.displayCur);
@@ -146,6 +159,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           // A genuinely new local company starts with an empty party register.
           registerParties([]);
           setParties([]);
+          setItems([]);
+          setWarehouses(DEFAULT_WAREHOUSES);
         }
         setStorageError(null);
         setStorageReady(true);
@@ -161,11 +176,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Persist changes locally. Cloud services are deliberately not involved.
   useEffect(() => {
     if (!storageReady || storageError) return;
-    void writeLocalSnapshot({ schemaVersion: 4, entries, rates, displayCur, accounts, parties, company })
+    void writeLocalSnapshot({ schemaVersion: 5, entries, rates, displayCur, accounts, parties, items, warehouses, company })
       .catch((error: unknown) => {
         setStorageError(error instanceof Error ? error.message : "تعذر حفظ البيانات محلياً.");
       });
-  }, [entries, rates, displayCur, accounts, parties, company, storageReady, storageError]);
+  }, [entries, rates, displayCur, accounts, parties, items, warehouses, company, storageReady, storageError]);
 
   const alerts = useMemo(() => buildAlerts(entries), [entries]);
 
@@ -203,6 +218,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAccounts(next); registerAccounts(next);
     return { ok: true };
   }, [accounts]);
+
+  const addItem: Ctx["addItem"] = useCallback((item) => {
+    const code = item.code.trim().toUpperCase();
+    const barcode = item.barcode.trim();
+    if (!code || !item.name.trim() || !item.unit.trim()) return { ok: false, error: "رمز الصنف والاسم ووحدة القياس مطلوبة." };
+    if (items.some((current) => current.code === code)) return { ok: false, error: "رمز الصنف مستخدم مسبقاً." };
+    if (barcode && items.some((current) => current.barcode === barcode)) return { ok: false, error: "الباركود مستخدم لصنف آخر." };
+    if (![item.cost, item.price, item.stock, item.reorder].every((value) => Number.isFinite(value) && value >= 0)) return { ok: false, error: "التكلفة والسعر والرصيد وحد إعادة الطلب يجب أن تكون أرقاماً غير سالبة." };
+    setItems((current) => [...current, { ...item, code, barcode, name: item.name.trim(), unit: item.unit.trim(), sold: 0, prevSold: 0, active: true }]);
+    return { ok: true };
+  }, [items]);
+
+  const updateItem: Ctx["updateItem"] = useCallback((code, item) => {
+    if (!items.some((current) => current.code === code)) return { ok: false, error: "الصنف غير موجود." };
+    if (!item.name.trim() || !item.unit.trim()) return { ok: false, error: "اسم الصنف ووحدة القياس مطلوبان." };
+    if (item.code.trim().toUpperCase() !== code) return { ok: false, error: "لا يمكن تغيير رمز الصنف بعد استخدامه في الحركات." };
+    if (item.barcode && items.some((current) => current.code !== code && current.barcode === item.barcode.trim())) return { ok: false, error: "الباركود مستخدم لصنف آخر." };
+    if (![item.cost, item.price, item.stock, item.reorder].every((value) => Number.isFinite(value) && value >= 0)) return { ok: false, error: "قيم الصنف غير صالحة." };
+    setItems((current) => current.map((existing) => existing.code === code ? { ...existing, ...item, code, barcode: item.barcode.trim(), name: item.name.trim(), unit: item.unit.trim() } : existing));
+    return { ok: true };
+  }, [items]);
+
+  const addWarehouse: Ctx["addWarehouse"] = useCallback((warehouse) => {
+    const name = warehouse.name.trim();
+    if (!name) return { ok: false, error: "اسم المستودع مطلوب." };
+    if (warehouses.some((current) => current.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return { ok: false, error: "يوجد مستودع بهذا الاسم." };
+    setWarehouses((current) => [...current, { ...warehouse, id: "WH-" + Date.now().toString(36).toUpperCase(), name, location: warehouse.location.trim(), active: true }]);
+    return { ok: true };
+  }, [warehouses]);
 
   const addParty: Ctx["addParty"] = useCallback((party) => {
     const name = party.name.trim();
@@ -332,7 +376,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [palette, modals.length, assistant, mobileNav, openModal, closeModal]);
 
   const value: Ctx = {
-    entries, accounts, parties, addParty, updateParty, setPartyActive, addAccount, updateAccount, company, updateCompany, rates, setRate, displayCur, setDisplayCur, money, alerts, readAlerts, markAlertsRead,
+    entries, accounts, parties, items, warehouses, addItem, updateItem, addWarehouse, addParty, updateParty, setPartyActive, addAccount, updateAccount, company, updateCompany, rates, setRate, displayCur, setDisplayCur, money, alerts, readAlerts, markAlertsRead,
     submitEntry, postDraft, reverseEntry, toast, toasts, dismissToast,
     modals, openModal, closeModal, closeAllModals,
     sidebarCollapsed: collapsed, toggleSidebar: () => setCollapsed((v) => !v),
