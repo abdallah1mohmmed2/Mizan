@@ -23,7 +23,7 @@ function allocatedToInvoice(entries: JEntry[], invoice: InvoiceEntry): number {
 }
 
 function returnedQuantity(entries: JEntry[], invoice: InvoiceEntry, itemCode: string): number {
-  return entries.filter((entry) => entry.status === "posted" && entry.document?.originalEntryId === invoice.id)
+  return entries.filter((entry) => entry.status === "posted" && !entry.reversedBy && entry.document?.originalEntryId === invoice.id)
     .filter((entry) => entry.document?.kind === "salesReturn" || entry.document?.kind === "purchaseReturn")
     .reduce((sum, entry) => sum + (entry.document?.lines ?? []).filter((line) => line.itemCode === itemCode).reduce((q, line) => q + line.quantity, 0), 0);
 }
