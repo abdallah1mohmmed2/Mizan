@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowRight, Printer, CalendarDays, FileText } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { accName, lineBase, TYPE_LABEL } from "@/lib/accounting";
-import { fmtDate, fmtMoney, round2 } from "@/lib/format";
+import { fmtDate, fmtMoney, localISODate, round2 } from "@/lib/format";
 import type { SourceDocument } from "@/lib/demo-data";
 import type { CurCode } from "@/lib/format";
 
@@ -109,7 +109,7 @@ export function PartyStatement() {
           </div>
         </div>
         <div className="mt-4 grid grid-cols-1 gap-3 border-t border-line pt-4 sm:grid-cols-3">
-          <div><div className="text-xs text-muted">تاريخ التقرير</div><div className="mt-1 text-sm font-semibold">{fmtDate(new Date().toISOString().slice(0, 10))}</div></div>
+          <div><div className="text-xs text-muted">تاريخ التقرير</div><div className="mt-1 text-sm font-semibold">{fmtDate(localISODate())}</div></div>
           <div><div className="text-xs text-muted">من تاريخ</div><div className="mt-1 text-sm font-semibold">{from ? fmtDate(from) : "بداية السجل"}</div></div>
           <div><div className="text-xs text-muted">إلى تاريخ</div><div className="mt-1 text-sm font-semibold">{to ? fmtDate(to) : "حتى آخر حركة"}</div></div>
         </div>

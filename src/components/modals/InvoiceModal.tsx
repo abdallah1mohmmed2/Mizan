@@ -7,17 +7,17 @@ import { Btn, ErrorList, Field, Modal, inputCls } from "../ui/ui";
 import type { SourceDocumentLine } from "@/lib/demo-data";
 import { itemWarehouseBalance } from "@/lib/inventory";
 import { partyBalances } from "@/lib/accounting";
-import { fmtNum, round2 } from "@/lib/format";
+import { fmtNum, localISODate, round2 } from "@/lib/format";
 
 interface L { item: string; qty: string; price: string }
 
 export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
   const { entries, submitEntry, closeModal, toast, money, items, warehouses, parties, accounts } = useApp();
   const sale = kind === "sale";
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(localISODate);
   const [pay, setPay] = useState<"cash" | "credit">("credit");
   const [party, setParty] = useState("");
-  const [cash, setCash] = useState("1101");
+  const [cash, setCash] = useState(() => accounts.find((account) => account.leaf && (account.role === "cash" || account.role === "bank") && (!account.cur || account.cur === "YER"))?.code ?? "");
   const [warehouseId, setWarehouseId] = useState(warehouses.find((w) => w.active)?.id ?? "");
   const [lines, setLines] = useState<L[]>([{ item: "", qty: "1", price: "" }]);
   const [override, setOverride] = useState(false);

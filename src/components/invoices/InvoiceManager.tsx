@@ -54,7 +54,7 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
   }, [lines, rate, paid, isSale, items]);
 
   const documentEntries = entries
-    .filter((entry) => entry.document?.kind === kind)
+    .filter((entry) => entry.status === "posted" && !entry.reversedBy && entry.document?.kind === kind)
     .sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no));
 
   const updateLine = (index: number, patch: Partial<InvoiceLine>) => {

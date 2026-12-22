@@ -165,7 +165,7 @@ export function KpiDetailModal({ kpi, period }: { kpi: string; period: string })
       <>
         <Summary items={isAR
           ? [{ l: "إجمالي الديون", v: money(total) }, { l: "عدد العملاء المدينين", v: rows.filter((r) => r.bal > 0).length }, { l: "تجاوزوا حد الائتمان", v: over, tone: over ? "text-bad" : "text-ok" }, { l: "أعلى مديونية", v: money(Math.max(...rows.map((r) => r.bal))) }]
-          : [{ l: "إجمالي المستحقات", v: money(total) }, { l: "عدد الموردين", v: rows.length }, { l: "أكبر مستحق", v: money(Math.max(...rows.map((r) => r.bal))) }, { l: "مورد بالدولار", v: "S05" }]} />
+          : [{ l: "إجمالي المستحقات", v: money(total) }, { l: "عدد الموردين", v: rows.length }, { l: "أكبر مستحق", v: money(Math.max(...rows.map((r) => r.bal))) }, { l: "موردون بالدولار", v: parties.filter((party) => party.kind === "supplier" && party.cur === "USD").length }]} />
         <div className="overflow-hidden rounded-lg border border-line">
           <DataTable rows={rows} cols={cols} rowKey={(r) => r.id} initialSort={{ key: "bal", dir: "desc" }} exportName={isAR ? "receivables" : "payables"} searchText={(r) => r.name + r.city}
             footer={<tr><td className="px-3 py-2" colSpan={2}>الإجمالي</td><td className="num px-3 py-2 text-end">{money(total)}</td>{isAR && <td className="hidden md:table-cell" />}{isAR && <td />}</tr>} />

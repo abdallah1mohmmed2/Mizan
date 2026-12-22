@@ -400,7 +400,7 @@ export const ASSISTANT_QUESTIONS = [
   "هل توجد أخطاء أو قيود غير طبيعية؟",
 ];
 
-export function answerQuestion(q: string, es: JEntry[], money: (v: number) => string): AssistantAnswer {
+export function answerQuestion(q: string, es: JEntry[], money: (v: number) => string, items: Item[] = []): AssistantAnswer {
   const t = q.replace(/[؟?]/g, "").trim();
   const r = rangeFor("month");
   if (/(ربح|أرباح|صافي)/.test(t)) {
@@ -431,12 +431,27 @@ export function answerQuestion(q: string, es: JEntry[], money: (v: number) => st
     };
   }
   if (/(صنف|أصناف|مبيع)/.test(t) && !/(مصروف)/.test(t)) {
-    const rows = [...ITEMS].sort((a, b) => b.sold - a.sold).slice(0, 5);
+    const soldByItem = new Map<string, number>();
+    for (const entry of posted(es)) {
+      if (entry.reversedBy || !entry.document) continue;
+      const direction = entry.document.kind === "sale" ? 1 : entry.document.kind === "salesReturn" ? -1 : 0;
+      if (!direction) continue;
+      for (const line of entry.document.lines) {
+        soldByItem.set(line.itemCode, (soldByItem.get(line.itemCode) ?? 0) + direction * line.quantity);
+      }
+    }
+    const rows = items.map((item) => ({ ...item, sold: Math.max(0, soldByItem.get(item.code) ?? 0) }))
+      .filter((item) => item.sold > 0).sort((a, b) => b.sold - a.sold).slice(0, 5);
+    if (!rows.length) return {
+      title: "أكثر الأصناف مبيعاً",
+      lines: ["لا توجد حركات بيع أصناف مرحّلة ومرتبطة بمستندات فعلية ضمن البيانات الحالية."],
+      source: "مستندات البيع والمرتجعات المرحّلة فقط",
+    };
     return {
-      title: "أكثر الأصناف مبيعاً (منذ بداية السنة)",
-      lines: ["الترتيب بحسب الكمية المباعة."],
-      table: { head: ["الصنف", "الكمية", "القيمة التقديرية"], rows: rows.map((i) => [i.name, i.sold.toLocaleString("en-US"), money(i.sold * i.price)]) },
-      source: "بطاقات الأصناف (بيانات عرض – سيُربط لاحقاً بحركة المخزون)",
+      title: "أكثر الأصناف مبيعاً",
+      lines: ["الترتيب بحسب صافي الكميات المباعة بعد خصم مرتجعات المبيعات."],
+      table: { head: ["الصنف", "صافي الكمية", "القيمة التقديرية"], rows: rows.map((item) => [item.name, item.sold.toLocaleString("en-US"), money(item.sold * item.price)]) },
+      source: "مستندات البيع ومرتجعات البيع المرحّلة، بعد استبعاد القيود المعكوسة",
     };
   }
   if (/(مصروف|ارتفع|زياد)/.test(t)) {

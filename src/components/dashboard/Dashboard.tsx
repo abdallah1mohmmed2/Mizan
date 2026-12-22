@@ -84,7 +84,7 @@ export function Dashboard() {
     <div className="mx-auto max-w-[1500px]">
       <div className="print-only mb-3 border-b-2 border-navy-900 pb-2 text-center">
         <div className="text-lg font-extrabold">{company.name} – لوحة التحكم المالية</div>
-        <div className="text-xs">{R.label} • طُبع بتاريخ {fmtDateLong(localISODate())} • بيانات عرض</div>
+        <div className="text-xs">{R.label} • طُبع بتاريخ {fmtDateLong(localISODate())}</div>
       </div>
 
       {/* العنوان والأدوات */}
