@@ -12,7 +12,7 @@ type InvoiceEntry = JEntry & { document: NonNullable<JEntry["document"]> };
 const today = () => new Date().toISOString().slice(0, 10);
 
 function allocatedToInvoice(entries: JEntry[], invoice: InvoiceEntry): number {
-  return round2(entries.filter((entry) => entry.status === "posted" && entry.document?.originalEntryId === invoice.id)
+  return round2(entries.filter((entry) => entry.status === "posted" && !entry.reversedBy && entry.document?.originalEntryId === invoice.id)
     .reduce((sum, entry) => {
       const doc = entry.document!;
       if (doc.kind === "receipt" || doc.kind === "payment") return sum + (doc.allocatedAmount ?? 0);
@@ -39,7 +39,7 @@ export function OperationsManager({ mode }: { mode: Mode }) {
   const [savedNo, setSavedNo] = useState("");
 
   const invoices = useMemo(() => entries.filter((entry): entry is InvoiceEntry =>
-    entry.status === "posted" && !!entry.document &&
+    entry.status === "posted" && !entry.reversedBy && !!entry.document &&
     (mode === "returns"
       ? entry.document.kind === "sale" || entry.document.kind === "purchase"
       : entry.document.kind === "sale" || entry.document.kind === "purchase")
@@ -75,7 +75,9 @@ export function OperationsManager({ mode }: { mode: Mode }) {
     if (!date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z"))) nextErrors.push("تاريخ العملية غير صالح.");
     if (returnTotal <= 0) nextErrors.push("أدخل كمية مرتجعة واحدة على الأقل.");
     if (returnLines.some((line) => line.quantity > line.remaining)) nextErrors.push("الكمية المرتجعة تتجاوز الكمية المتبقية من الفاتورة.");
-    if (!isSales && returnLines.some((line) => line.quantity > 0 && itemWarehouseBalance(entries, items, warehouses, line.source.itemCode, invoice!.document.warehouseId ?? warehouses[0]?.id ?? "") < line.quantity)) nextErrors.push("لا يمكن إرجاع كمية شراء أكبر من الرصيد الموجود حالياً في المستودع.");
+    const requestedReturnByItem = new Map<string, number>();
+    for (const line of returnLines) if (line.quantity > 0) requestedReturnByItem.set(line.source.itemCode, (requestedReturnByItem.get(line.source.itemCode) ?? 0) + line.quantity);
+    if (!isSales && [...requestedReturnByItem.entries()].some(([code, quantity]) => itemWarehouseBalance(entries, items, warehouses, code, invoice!.document.warehouseId ?? warehouses[0]?.id ?? "") < quantity)) nextErrors.push("لا يمكن إرجاع كمية شراء أكبر من الرصيد الموجود حالياً في المستودع.");
     if (nextErrors.length) { setErrors(nextErrors); return; }
     const docLines: SourceDocumentLine[] = returnLines.filter((line) => line.quantity > 0).map((line) => ({
       itemCode: line.source.itemCode, itemName: line.source.itemName, unit: line.source.unit,
