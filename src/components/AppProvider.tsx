@@ -5,7 +5,9 @@ import {
 } from "react";
 import { ACCOUNTS, COMPANY, DEFAULT_RATES, DEFAULT_WAREHOUSES, type Account, type CompanyProfile, type JEntry, type Party, type Item, type Warehouse } from "@/lib/demo-data";
 import { fmtMoney, localISODate, type CurCode } from "@/lib/format";
-import { readLocalSnapshot, writeLocalSnapshot } from "@/lib/local-store";
+import { readLocalSnapshot, writeLocalSnapshot, writeCurrencyMigrationAtomically } from "@/lib/local-store";
+import { buildCurrencyMigration, type CurrencyMigrationResult } from "@/lib/currency-migration";
+import { verifyManagerPassword } from "@/lib/manager-auth";
 import {
   buildAlerts, buildEntry, buildReversalEntry, nextId, nextNo, TYPE_PREFIX, validateEntry, registerAccounts, registerParties, type AppAlert, type EntryInput,
 } from "@/lib/accounting";
@@ -69,6 +71,8 @@ interface Ctx {
   setQuickSheet: (v: boolean) => void;
   storageReady: boolean;
   storageError: string | null;
+  previewCurrencyMigration: (target: CurCode) => { ok: true; preview: CurrencyMigrationResult } | { ok: false; error: string };
+  migrateBaseCurrency: (target: CurCode, password: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -101,6 +105,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [storageReady, setStorageReady] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   const reversalLocks = useRef<Set<string>>(new Set());
+  const migrationLock = useRef(false);
+  const skipNextAutoSave = useRef(false);
 
   // Restore the last durable local snapshot before enabling writes.
   useEffect(() => {
@@ -181,6 +187,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Persist changes locally. Cloud services are deliberately not involved.
   useEffect(() => {
     if (!storageReady || storageError) return;
+    if (skipNextAutoSave.current) { skipNextAutoSave.current = false; return; }
+    if (migrationLock.current) return;
     void writeLocalSnapshot({ schemaVersion: 5, entries, rates, displayCur, accounts, parties, items, warehouses, company })
       .catch((error: unknown) => {
         setStorageError(error instanceof Error ? error.message : "تعذر حفظ البيانات محلياً.");
@@ -196,7 +204,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
-  const setRate = useCallback((c: CurCode, v: number) => setRates((r) => ({ ...r, [c]: v })), []);
+  const setRate = useCallback((c: CurCode, v: number) => { if (!migrationLock.current) setRates((r) => ({ ...r, [c]: v })); }, []);
 
   const money = useCallback(
     (base: number, dec?: number) => fmtMoney(base / rates[displayCur], displayCur, dec),
@@ -204,6 +212,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const updateCompany: Ctx["updateCompany"] = useCallback((next) => {
+    if (migrationLock.current) return { ok: false, error: "هناك عملية ترحيل عملة جارية؛ انتظر حتى تنتهي." };
     if (!next.name.trim()) return { ok: false, error: "اسم الشركة مطلوب." };
     if (!next.activity.trim()) return { ok: false, error: "النشاط التجاري مطلوب." };
     if (!["YER", "SAR", "USD"].includes(next.baseCurrency)) return { ok: false, error: "العملة الأساسية غير مدعومة." };
@@ -214,6 +223,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addAccount: Ctx["addAccount"] = useCallback((account) => {
+    if (migrationLock.current) return { ok: false, error: "عمليات الكتابة موقوفة أثناء ترحيل العملة." };
     if (!/^\d{1,12}$/.test(account.code)) return { ok: false, error: "رمز الحساب يجب أن يتكون من أرقام فقط (حتى 12 رقماً)." };
     if (!account.name.trim()) return { ok: false, error: "اسم الحساب مطلوب." };
     if (accounts.some((a) => a.code === account.code)) return { ok: false, error: "رمز الحساب مستخدم بالفعل." };
@@ -226,6 +236,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [accounts]);
 
   const addItem: Ctx["addItem"] = useCallback((item, openingEntry) => {
+    if (migrationLock.current) return { ok: false, error: "عمليات الكتابة موقوفة أثناء ترحيل العملة." };
     const code = item.code.trim().toUpperCase();
     const barcode = item.barcode.trim();
     if (!code || !item.name.trim() || !item.unit.trim()) return { ok: false, error: "رمز الصنف والاسم ووحدة القياس مطلوبة." };
@@ -265,6 +276,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [items, company.user, commitEntries]);
 
   const updateItem: Ctx["updateItem"] = useCallback((code, item) => {
+    if (migrationLock.current) return { ok: false, error: "عمليات الكتابة موقوفة أثناء ترحيل العملة." };
     if (!items.some((current) => current.code === code)) return { ok: false, error: "الصنف غير موجود." };
     if (!item.name.trim() || !item.unit.trim()) return { ok: false, error: "اسم الصنف ووحدة القياس مطلوبان." };
     if (item.code.trim().toUpperCase() !== code) return { ok: false, error: "لا يمكن تغيير رمز الصنف بعد استخدامه في الحركات." };
@@ -275,6 +287,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [items]);
 
   const addWarehouse: Ctx["addWarehouse"] = useCallback((warehouse) => {
+    if (migrationLock.current) return { ok: false, error: "عمليات الكتابة موقوفة أثناء ترحيل العملة." };
     const name = warehouse.name.trim();
     if (!name) return { ok: false, error: "اسم المستودع مطلوب." };
     if (warehouses.some((current) => current.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return { ok: false, error: "يوجد مستودع بهذا الاسم." };
@@ -283,6 +296,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [warehouses]);
 
   const addParty: Ctx["addParty"] = useCallback((party) => {
+    if (migrationLock.current) return { ok: false, error: "عمليات الكتابة موقوفة أثناء ترحيل العملة." };
     const name = party.name.trim();
     if (!name) return { ok: false, error: "اسم العميل أو المورد مطلوب." };
     if (!party.city.trim()) return { ok: false, error: "المدينة مطلوبة." };
@@ -294,6 +308,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [parties]);
 
   const updateParty: Ctx["updateParty"] = useCallback((id, patch) => {
+    if (migrationLock.current) return { ok: false, error: "عمليات الكتابة موقوفة أثناء ترحيل العملة." };
     const current = parties.find((p) => p.id === id);
     if (!current) return { ok: false, error: "العميل أو المورد غير موجود." };
     if (!patch.name.trim() || !patch.city.trim()) return { ok: false, error: "الاسم والمدينة مطلوبان." };
@@ -304,6 +319,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [parties]);
 
   const setPartyActive: Ctx["setPartyActive"] = useCallback((id, active) => {
+    if (migrationLock.current) return { ok: false, error: "عمليات الكتابة موقوفة أثناء ترحيل العملة." };
     if (!parties.some((p) => p.id === id)) return { ok: false, error: "الطرف غير موجود." };
     const next = parties.map((p) => p.id === id ? { ...p, active } : p);
     setParties(next); registerParties(next);
@@ -311,6 +327,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [parties]);
 
   const updateAccount: Ctx["updateAccount"] = useCallback((code, patch) => {
+    if (migrationLock.current) return { ok: false, error: "عمليات الكتابة موقوفة أثناء ترحيل العملة." };
     const current = accounts.find((a) => a.code === code);
     if (!current) return { ok: false, error: "الحساب غير موجود." };
     if (entries.some((e) => e.lines.some((line) => line.acc === code)) && patch.type !== current.type) return { ok: false, error: "لا يمكن تغيير طبيعة حساب مرتبط بحركات محاسبية." };
@@ -321,6 +338,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [accounts, entries]);
 
   const submitEntry: Ctx["submitEntry"] = useCallback((inp, mode) => {
+    if (migrationLock.current) return { ok: false, errors: ["عمليات الكتابة موقوفة أثناء ترحيل العملة."] };
     // Reserve IDs and numbers synchronously; consecutive calls must see the previous append.
     const current = entriesRef.current;
     const built = buildEntry(current, inp, mode, company.user || COMPANY.user);
@@ -330,6 +348,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [company.user, commitEntries]);
 
   const postDraft = useCallback((id: string) => {
+    if (migrationLock.current) return false;
     const current = entriesRef.current;
     const e = current.find((x) => x.id === id);
     if (!e) return false;
@@ -341,6 +360,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [entries, toast]);
 
   const reverseEntry = useCallback((id: string, reason?: string) => {
+    if (migrationLock.current) return false;
     const current = entriesRef.current;
     const original = current.find((entry) => entry.id === id);
     if (!original) {
@@ -368,6 +388,71 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toast("success", "تم إنشاء القيد العكسي", `${reversal.no} يعكس ${original.no}. القيد الأصلي محفوظ دون تعديل.`);
     return true;
   }, [toast, company.user, commitEntries]);
+
+  const getLedgerBaseCurrency = useCallback((): CurCode => {
+    return entriesRef.current.find((entry) => entry.baseRateCurrency)?.baseRateCurrency ?? "YER";
+  }, []);
+
+  const previewCurrencyMigration: Ctx["previewCurrencyMigration"] = useCallback((target) => {
+    try {
+      const preview = buildCurrencyMigration({
+        company, ledgerBaseCurrency: getLedgerBaseCurrency(), rates,
+        entries: entriesRef.current, items, parties, target,
+        approvedBy: company.user || "مدير الجهاز", auditId: "PREVIEW",
+        at: new Date().toISOString(),
+      });
+      return { ok: true, preview };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "تعذرت معاينة ترحيل العملة." };
+    }
+  }, [company, getLedgerBaseCurrency, rates, items, parties]);
+
+  const migrateBaseCurrency: Ctx["migrateBaseCurrency"] = useCallback(async (target, password) => {
+    if (migrationLock.current) return { ok: false, error: "توجد عملية كتابة أو ترحيل جارية بالفعل." };
+    migrationLock.current = true;
+    try {
+      if (!storageReady || storageError) throw new Error("التخزين المحلي غير جاهز أو يحتوي على خطأ.");
+      if (!(await verifyManagerPassword(password))) throw new Error("كلمة مرور المدير غير صحيحة.");
+      const snapshot = await readLocalSnapshot();
+      if (!snapshot) throw new Error("لا توجد نسخة محلية محفوظة يمكن ترحيلها بأمان.");
+      const currentEntries = entriesRef.current;
+      if (snapshot.updatedAt === undefined ||
+          JSON.stringify(snapshot.entries) !== JSON.stringify(currentEntries) ||
+          JSON.stringify(snapshot.items ?? []) !== JSON.stringify(items) ||
+          JSON.stringify(snapshot.parties ?? []) !== JSON.stringify(parties) ||
+          JSON.stringify(snapshot.rates) !== JSON.stringify(rates) ||
+          snapshot.company?.baseCurrency !== company.baseCurrency) {
+        throw new Error("تغيرت البيانات منذ آخر حفظ محلي أو ما زال الحفظ جارياً. انتظر اكتمال الحفظ ثم أعد المعاينة.");
+      }
+      const ledgerBaseCurrency = getLedgerBaseCurrency();
+      const result = buildCurrencyMigration({
+        company, ledgerBaseCurrency, rates, entries: currentEntries, items, parties,
+        target, approvedBy: company.user.trim() || "مدير الجهاز",
+        auditId: crypto.randomUUID(), at: new Date().toISOString(),
+      });
+      await writeCurrencyMigrationAtomically({
+        expectedSnapshotUpdatedAt: snapshot.updatedAt,
+        audit: result.audit,
+        snapshot: {
+          schemaVersion: 5, company: result.company, accounts,
+          parties: result.parties, items: result.items, warehouses,
+          entries: result.entries, rates: result.rates, displayCur,
+        },
+      });
+      skipNextAutoSave.current = true;
+      setCompany(result.company);
+      setRates(result.rates);
+      setItems(result.items);
+      setParties(result.parties);
+      registerParties(result.parties);
+      commitEntries(result.entries);
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "فشل ترحيل العملة؛ بقيت البيانات السابقة دون تغيير." };
+    } finally {
+      migrationLock.current = false;
+    }
+  }, [storageReady, storageError, company, rates, items, parties, accounts, warehouses, displayCur, getLedgerBaseCurrency, commitEntries]);
 
   const openModal = useCallback((m: ModalState) => { setQuickSheet(false); setPalette(false); setModals((s) => [...s, m]); }, []);
   const closeModal = useCallback(() => setModals((s) => s.slice(0, -1)), []);
@@ -411,7 +496,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     modals, openModal, closeModal, closeAllModals,
     sidebarCollapsed: collapsed, toggleSidebar: () => setCollapsed((v) => !v),
     mobileNav, setMobileNav, palette, setPalette, assistant, setAssistant, quickSheet, setQuickSheet,
-    storageReady, storageError,
+    storageReady, storageError, previewCurrencyMigration, migrateBaseCurrency,
   };
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }
