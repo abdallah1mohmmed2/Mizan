@@ -96,6 +96,7 @@ export interface Party {
   city: string;
   phone: string;
   cur?: CurCode;
+  active?: boolean;
 }
 
 export const PARTIES: Party[] = [
