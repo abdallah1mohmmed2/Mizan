@@ -12,10 +12,12 @@ const STORE_NAME = "app-state";
 const SNAPSHOT_KEY = "primary";
 
 export interface LocalSnapshot {
-  schemaVersion: 1 | 2 | 3 | 4;
+  schemaVersion: 1 | 2 | 3 | 4 | 5;
   company?: import("@/lib/demo-data").CompanyProfile;
   accounts?: import("@/lib/demo-data").Account[];
   parties?: import("@/lib/demo-data").Party[];
+  items?: import("@/lib/demo-data").Item[];
+  warehouses?: import("@/lib/demo-data").Warehouse[];
   entries: JEntry[];
   rates: Record<CurCode, number>;
   displayCur: CurCode;
