@@ -152,7 +152,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (!Array.isArray(restoredWarehouses) || restoredWarehouses.length === 0 || restoredWarehouses.some((warehouse) => !warehouse || typeof warehouse.id !== "string" || !warehouse.id.trim() || typeof warehouse.name !== "string" || !warehouse.name.trim() || typeof warehouse.location !== "string" || typeof warehouse.active !== "boolean") || new Set(restoredWarehouses.map((warehouse) => warehouse.id)).size !== restoredWarehouses.length) throw new Error("قائمة المستودعات المحلية غير صالحة. أوقفنا الكتابة لحماية البيانات.");
           setItems(restoredItems);
           setWarehouses(restoredWarehouses);
-          setEntries(snapshot.entries);
+          setEntries(snapshot.entries.map((entry) => entry.document && (entry.document.kind === "sale" || entry.document.kind === "purchase") && !entry.document.warehouseId ? { ...entry, document: { ...entry.document, warehouseId: restoredWarehouses[0].id } } : entry));
           setRates(snapshot.rates);
           setDisplayCur(snapshot.displayCur);
         } else {
