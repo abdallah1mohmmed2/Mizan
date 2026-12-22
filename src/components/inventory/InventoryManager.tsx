@@ -34,12 +34,45 @@ export function InventoryManager({ mode }: { mode: Mode }) {
   const lowStock = lowStockItems(entries, items, warehouses);
 
   const saveItem = () => {
+    const openingQuantity = Number(opening);
+    const unitCost = Number(cost);
+    const openingWarehouse = warehouses.find((warehouse) => warehouse.active) ?? warehouses[0];
+    if (!Number.isFinite(openingQuantity) || openingQuantity < 0 || !Number.isFinite(unitCost) || unitCost < 0) {
+      toast("error", "بيانات الرصيد الافتتاحي غير صالحة", "أدخل كمية وتكلفة صحيحتين غير سالبتين.");
+      return;
+    }
+    if (openingQuantity > 0 && (!openingWarehouse || unitCost <= 0)) {
+      toast("error", "تعذر تسجيل الرصيد الافتتاحي", "يلزم وجود مستودع نشط وتكلفة وحدة أكبر من صفر.");
+      return;
+    }
     const result = addItem({
-      code, barcode, name, unit, cost: Number(cost), price: Number(price),
-      stock: Number(opening), reorder: Number(reorder),
+      code, barcode, name, unit, cost: unitCost, price: Number(price),
+      stock: 0, reorder: Number(reorder),
     });
     if (!result.ok) { toast("error", "تعذر حفظ الصنف", result.error); return; }
-    toast("success", "تمت إضافة الصنف", name);
+    if (openingQuantity > 0 && openingWarehouse) {
+      const openingValue = Math.round(openingQuantity * unitCost * 100) / 100;
+      const posted = submitEntry({
+        date: new Date().toISOString().slice(0, 10),
+        desc: `رصيد افتتاحي للمخزون – ${name.trim()}`,
+        type: "opening", cur: "YER", rate: 1, auto: true,
+        openingKey: `stock-opening:${code.trim().toUpperCase()}`,
+        lines: [
+          { acc: "1131", dr: openingValue, cr: 0 },
+          { acc: "3101", dr: 0, cr: openingValue },
+        ],
+        document: {
+          kind: "stockIn", partyId: "", partyName: "رصيد مخزون افتتاحي",
+          paidAmount: 0, dueAmount: 0, warehouseId: openingWarehouse.id,
+          lines: [{ itemCode: code.trim().toUpperCase(), itemName: name.trim(), unit: unit.trim(), quantity: openingQuantity, unitPrice: unitCost, lineTotal: openingValue, costTotal: openingValue }],
+        },
+      }, "post");
+      if (!posted.ok) {
+        toast("error", "تم حفظ بطاقة الصنف دون رصيد افتتاحي", posted.errors[0] ?? "تعذر ترحيل قيد المخزون.");
+        return;
+      }
+    }
+    toast("success", "تمت إضافة الصنف", openingQuantity > 0 ? `${name} — رُحّل رصيده الافتتاحي محاسبياً` : name);
     setCode(""); setBarcode(""); setName(""); setCost("0"); setPrice("0"); setOpening("0"); setReorder("0");
   };
 
