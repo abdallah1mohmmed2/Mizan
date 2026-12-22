@@ -20,7 +20,7 @@ export function VoucherModal({ kind }: { kind: "receipt" | "payment" }) {
   const [cash, setCash] = useState(() => accounts.find((a) => a.leaf && (a.role === "cash" || a.role === "bank"))?.code ?? "");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const [rateStr, setRateStr] = useState("1");
+  const [rateStr, setRateStr] = useState(() => { const account = accounts.find((a) => a.leaf && (a.role === "cash" || a.role === "bank")); return String(account?.cur ? rates[account.cur] : 1); });
   const [errors, setErrors] = useState<string[]>([]);
 
   const cashAccounts = useMemo(
@@ -102,7 +102,7 @@ export function VoucherModal({ kind }: { kind: "receipt" | "payment" }) {
       </div>
       {cashAcc && <p className="mt-3 text-xs text-muted">رصيد {cashAcc.name}: <b className="text-navy-900">{fmtMoney(cashBal, cur)}</b></p>}
       {warn && <p className="mt-3 flex items-start gap-1.5 rounded-md bg-warn-soft p-2.5 text-xs font-semibold text-warn"><AlertTriangle size={15} className="mt-0.5 shrink-0" />{warn}</p>}
-      {!parties.length && <p className="mt-3 rounded-md bg-warn-soft p-2.5 text-xs text-warn">لا توجد ${isReceipt ? "عملاء" : "موردون"} مسجلون ونشطون. أضف الطرف أولاً من شاشة العملاء والموردين.</p>}
+      {!parties.length && <p className="mt-3 rounded-md bg-warn-soft p-2.5 text-xs text-warn">لا توجد {isReceipt ? "عملاء" : "موردون"} مسجلون ونشطون. أضف الطرف أولاً من شاشة العملاء والموردين.</p>}
       {!cashAccounts.length && <p className="mt-3 rounded-md bg-warn-soft p-2.5 text-xs text-warn">لا توجد حسابات صناديق أو بنوك فرعية في دليل الحسابات.</p>}
     </Modal>
   );
