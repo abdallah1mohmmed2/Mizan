@@ -165,7 +165,7 @@ export function monthlySeries(es: JEntry[]) {
 
 export interface EntryInput {
   date: string; desc: string; type: EntryType; cur: CurCode; rate: number;
-  lines: JLine[]; auto: boolean; reverses?: string;
+  lines: JLine[]; auto: boolean; reverses?: string; openingKey?: string;
 }
 
 export function validateEntry(inp: EntryInput, mode: "post" | "draft"): string[] {
