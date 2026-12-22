@@ -49,21 +49,21 @@ function inventoryLedger(entries: JEntry[]) {
 }
 
 test("تطابق الأستاذ والمخزون وذمم الأطراف خلال الشراء والبيع والمرتجعات والسداد والعكس", () => {
-  const purchase = entry("PUR-1", "purchase", [
+  const purchase = entry("E00001", "purchase", [
     { acc: "1131", dr: 1200, cr: 0 },
     { acc: "2101", dr: 0, cr: 1200, party: supplierId },
   ], doc("purchase", supplierId, [{
     itemCode: item.code, itemName: item.name, unit: item.unit,
     quantity: 20, unitPrice: 60, lineTotal: 1200,
   }]));
-  const purchaseReturn = entry("PR-1", "return", [
+  const purchaseReturn = entry("E00002", "return", [
     { acc: "2101", dr: 120, cr: 0, party: supplierId },
     { acc: "1131", dr: 0, cr: 120 },
   ], doc("purchaseReturn", supplierId, [{
     itemCode: item.code, itemName: item.name, unit: item.unit,
     quantity: 2, unitPrice: 60, lineTotal: 120,
   }], purchase.id));
-  const sale = entry("INV-1", "sales", [
+  const sale = entry("E00003", "sales", [
     { acc: "1121", dr: 1000, cr: 0, party: customerId },
     { acc: "4101", dr: 0, cr: 1000 },
     { acc: "5101", dr: 600, cr: 0 },
@@ -72,7 +72,7 @@ test("تطابق الأستاذ والمخزون وذمم الأطراف خلا�
     itemCode: item.code, itemName: item.name, unit: item.unit,
     quantity: 10, unitPrice: 100, lineTotal: 1000, costTotal: 600,
   }]));
-  const salesReturn = entry("SR-1", "return", [
+  const salesReturn = entry("E00004", "return", [
     { acc: "4102", dr: 100, cr: 0 },
     { acc: "1121", dr: 0, cr: 100, party: customerId },
     { acc: "1131", dr: 60, cr: 0 },
@@ -81,7 +81,7 @@ test("تطابق الأستاذ والمخزون وذمم الأطراف خلا�
     itemCode: item.code, itemName: item.name, unit: item.unit,
     quantity: 1, unitPrice: 100, lineTotal: 100, costTotal: 60,
   }], sale.id));
-  const receipt = entry("RV-1", "receipt", [
+  const receipt = entry("E00005", "receipt", [
     { acc: "1101", dr: 400, cr: 0 },
     { acc: "1121", dr: 0, cr: 400, party: customerId },
   ], {
