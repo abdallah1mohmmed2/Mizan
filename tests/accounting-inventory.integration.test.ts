@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { JEntry, JLine, SourceDocument } from "@/lib/demo-data";
-import { accountBalance, entryTotals, partyBalances, validateEntry } from "@/lib/accounting";
+import { accountBalance, buildReversalEntry, entryTotals, partyBalances, validateEntry } from "@/lib/accounting";
 import { itemTotalBalance } from "@/lib/inventory";
 
 const warehouse = { id: "WH-TEST", name: "مستودع الاختبار", location: "", active: true };
@@ -136,4 +136,34 @@ test("يرفض النظام أي قيد عكسي غير متوازن قبل ال
     lines: [{ acc: "1131", dr: 10, cr: 0 }, { acc: "3101", dr: 0, cr: 9 }],
   };
   assert.ok(validateEntry(invalid, "post").some((message) => message.includes("غير متوازن")));
+});
+
+
+test("منشئ العكس الفعلي يربط القيدين ويمنع العكس المكرر أو عكس القيد العكسي", () => {
+  const original = entry("E00010", "sales", [
+    { acc: "1121", dr: 250, cr: 0, party: "C01" },
+    { acc: "4101", dr: 0, cr: 250 },
+  ]);
+  const initial = [original];
+  const built = buildReversalEntry(original, initial, "2026-02-11", "test", "تصحيح اختبار");
+  assert.equal(built.ok, true);
+  if (!built.ok) return;
+  assert.equal(built.entry.reverses, original.id);
+  assert.equal(built.entry.type, "reversal");
+  assert.equal(entryTotals(built.entry.lines).diff, 0);
+  assert.deepEqual(
+    built.entry.lines.map(({ acc, dr, cr, party }) => ({ acc, dr, cr, party })),
+    [
+      { acc: "1121", dr: 0, cr: 250, party: "C01" },
+      { acc: "4101", dr: 250, cr: 0, party: undefined },
+    ],
+  );
+
+  const linkedOriginal = { ...original, reversedBy: built.entry.id };
+  const posted = [linkedOriginal, built.entry];
+  assert.equal(accountBalance(posted, "1121"), 0);
+  assert.equal(partyBalances(posted, "customer").get("C01"), 0);
+  assert.equal(buildReversalEntry(linkedOriginal, posted, "2026-02-12", "test").ok, false);
+  assert.equal(buildReversalEntry(built.entry, posted, "2026-02-12", "test").ok, false);
+  assert.equal(buildReversalEntry(original, [...initial, built.entry], "2026-02-12", "test").ok, false);
 });
