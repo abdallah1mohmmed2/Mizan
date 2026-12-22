@@ -203,16 +203,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const submitEntry: Ctx["submitEntry"] = useCallback((inp, mode) => {
     const errors = validateEntry(inp, mode);
-    if (inp.type === "opening" && inp.openingKey && entries.some((entry) =>
-      entry.type === "opening" && entry.openingKey === inp.openingKey
-    )) errors.push("يوجد قيد افتتاحي مسجل بالفعل لهذا التاريخ وهذه العملة. افتح القيد الموجود بدلاً من تكراره.");
+    const openingKey = inp.type === "opening" ? (inp.openingKey ?? `opening:${inp.date}:${inp.cur}`) : inp.openingKey;
+    if (openingKey && entries.some((entry) => entry.type === "opening" && entry.openingKey === openingKey))
+      errors.push("يوجد قيد افتتاحي مسجل بالفعل لهذا التاريخ وهذه العملة. افتح القيد الموجود بدلاً من تكراره.");
     if (errors.length) return { ok: false, errors };
     const lines = inp.lines.filter((l) => l.acc);
     const prefix = TYPE_PREFIX[inp.type];
     const entry: JEntry = {
       id: nextId(entries), no: nextNo(entries, prefix), date: inp.date, desc: inp.desc.trim(),
       type: inp.type, cur: inp.cur, rate: inp.rate, lines, status: mode === "post" ? "posted" : "draft",
-      auto: inp.auto, user: company.user || COMPANY.user, reverses: inp.reverses, openingKey: inp.openingKey,
+      auto: inp.auto, user: company.user || COMPANY.user, reverses: inp.reverses, openingKey,
     };
     setEntries((es) => [...es, entry]);
     return { ok: true, errors: [], entry };
