@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { CompanyProfile, JEntry, Item, Party } from "../src/lib/demo-data";
+import type { Account, CompanyProfile, JEntry, Item, Party } from "../src/lib/demo-data";
 import { buildCurrencyMigration } from "../src/lib/currency-migration";
 import type { CurCode } from "../src/lib/format";
 
@@ -113,4 +113,21 @@ test("يعالج إعداداً قديماً يعرض SAR بينما الدفا�
   assert.equal(result.company.baseCurrency, "SAR");
   assert.equal(result.rates.SAR, 1);
   assert.equal(result.entries[0].rate, entry.rate, "السعر التاريخي لا يتغير");
+});
+
+test("يثبّت عملة الصندوق أو البنك غير المحددة على أساس الدفاتر القديم", () => {
+  const accounts: Account[] = [
+    { code: "1101", name: "صندوق نقدي", type: "asset", parent: "11", leaf: true, role: "cash" },
+    { code: "1102", name: "بنك سعودي", type: "asset", parent: "11", leaf: true, role: "bank", cur: "SAR" },
+    { code: "4101", name: "المبيعات", type: "revenue", parent: "41", leaf: true },
+  ];
+  const result = buildCurrencyMigration({
+    company: company("YER"), ledgerBaseCurrency: "YER", rates: ratesFor("YER"),
+    entries: [entry], items: [item], parties: [party], accounts, target: "SAR",
+    approvedBy: "مدير", auditId: "MIG-ACCOUNTS", at: "2026-12-22T13:00:00Z",
+  });
+  assert.equal(result.accounts[0].cur, "YER");
+  assert.equal(result.accounts[1].cur, "SAR");
+  assert.equal(result.accounts[2].cur, undefined);
+  assert.equal(result.audit.accountsPinnedCount, 1);
 });

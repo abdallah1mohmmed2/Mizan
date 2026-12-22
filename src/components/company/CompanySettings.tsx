@@ -10,7 +10,7 @@ import { configureManagerPassword, managerPasswordConfigured } from "@/lib/manag
 const currencyName: Record<CurCode, string> = { YER: "ريال يمني", SAR: "ريال سعودي", USD: "دولار أمريكي" };
 
 export function CompanySettings() {
-  const { company, updateCompany, toast, storageReady, storageError, previewCurrencyMigration, migrateBaseCurrency } = useApp();
+  const { company, items, entries, updateCompany, toast, storageReady, storageError, previewCurrencyMigration, migrateBaseCurrency } = useApp();
   const [form, setForm] = useState<CompanyProfile>(company);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -99,9 +99,10 @@ export function CompanySettings() {
           <div className="rounded-md bg-white p-3"><p className="text-xs text-muted">القيود</p><p className="mt-1 font-bold">{preview.preview.audit.entriesCount}</p></div>
           <div className="rounded-md bg-white p-3"><p className="text-xs text-muted">الأصناف / الأطراف</p><p className="mt-1 font-bold">{preview.preview.audit.itemsCount} / {preview.preview.audit.partiesCount}</p></div>
         </div>
-        {preview.preview.items[0] && <p className="text-sm">مثال الصنف «{preview.preview.items[0].name}»: التكلفة بعد التحويل <b>{preview.preview.items[0].cost.toLocaleString("en-US")}</b>، والسعر <b>{preview.preview.items[0].price.toLocaleString("en-US")}</b>.</p>}
-        {preview.preview.entries[0] && <p className="text-sm">مثال القيد «{preview.preview.entries[0].no}»: سعره التاريخي محفوظ، وسعر الأساس الجديد <b>{preview.preview.entries[0].baseRate?.toLocaleString("en-US")}</b>.</p>}
-        <p className="text-xs leading-6 text-muted">مبالغ سطور القيود والمستندات بعملاتها الأصلية لا تتغير. تتحول أسعار الأساس والأصناف وحدود الائتمان وأسعار الصرف، وتُثبّت عملة الصناديق والبنوك غير المحددة صراحةً على أساس الدفاتر القديم لحفظ عملتها الأصلية.</p>
+        {preview.preview.items[0] && items[0] && <p className="text-sm">مثال الصنف «{preview.preview.items[0].name}»: التكلفة <b>{items[0].cost.toLocaleString("en-US")}</b> ← <b>{preview.preview.items[0].cost.toLocaleString("en-US")}</b>، وسعر البيع <b>{items[0].price.toLocaleString("en-US")}</b> ← <b>{preview.preview.items[0].price.toLocaleString("en-US")}</b>.</p>}
+        {preview.preview.entries[0] && entries[0] && <p className="text-sm">مثال القيد «{preview.preview.entries[0].no}»: سعر الأساس <b>{(entries[0].baseRate ?? entries[0].rate).toLocaleString("en-US")}</b> ← <b>{preview.preview.entries[0].baseRate?.toLocaleString("en-US")}</b>؛ ويبقى سعر العملية التاريخي كما هو.</p>}
+        <p className="text-xs leading-6 text-muted">سعر التحويل مأخوذ من سعر الصرف المحفوظ حالياً في النظام. مبالغ سطور القيود والمستندات بعملاتها الأصلية لا تتغير؛ تتحول أسعار الأساس والأصناف وحدود الائتمان وأسعار الصرف، وتُثبّت عملة الصناديق والبنوك غير المحددة صراحةً على أساس الدفاتر القديم.</p>
+        <p className="text-xs text-muted">عدد حسابات الصناديق والبنوك التي ستُثبّت عملتها القديمة: <b>{preview.preview.audit.accountsPinnedCount}</b>.</p>
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><AlertTriangle size={16} className="mr-1 inline"/> لا يمكن التراجع بمجرد تغيير العملة مرة أخرى؛ أي عودة لاحقة تتطلب ترحيلاً جديداً بسعر معتمد جديد. ستُحفظ النسخة السابقة في النسخ الاحتياطية.</div>
         {!passwordReady ? <p className="text-sm font-semibold text-rose-700">لا يمكن الاعتماد قبل إعداد كلمة مرور المدير أعلاه.</p> : <div className="space-y-3 border-t border-blue-200 pt-3">
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} className="mt-1"/> أؤكد أنني راجعت سعر التحويل والنتائج وأوافق على ترحيل قاعدة البيانات بالكامل إلى {currencyName[target]}.</label>
