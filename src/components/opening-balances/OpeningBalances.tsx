@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Plus, Scale, Trash2, CheckCircle2, AlertTriangle, LockKeyhole } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
-import { PARTIES, type Account } from "@/lib/demo-data";
+import type { Account } from "@/lib/demo-data";
 import { entryTotals } from "@/lib/accounting";
 import { CURRENCIES, CUR_CODES, fmtNum, type CurCode } from "@/lib/format";
 import { Btn, Field, Panel } from "@/components/ui/ui";
@@ -30,7 +30,7 @@ const validISODate = (value: string) =>
   new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 
 export function OpeningBalances() {
-  const { accounts, entries, company, rates, submitEntry, toast, storageReady, storageError } = useApp();
+  const { accounts, parties, entries, rates, submitEntry, toast, storageReady, storageError } = useApp();
   const [date, setDate] = useState("");
   const [cur, setCur] = useState<CurCode>("YER");
   const [rate, setRate] = useState("1");
@@ -129,7 +129,7 @@ export function OpeningBalances() {
           {lines.map((line, index) => {
             const role = roleFor(line.acc);
             const partyKind = role === "ar" ? "customer" : role === "ap" ? "supplier" : null;
-            const partyOptions = partyKind ? PARTIES.filter((party) => party.kind === partyKind) : [];
+            const partyOptions = partyKind ? parties.filter((party) => party.kind === partyKind && party.active !== false) : [];
             return (
               <div key={index} className="grid grid-cols-1 items-end gap-2 rounded-lg border border-line p-3 md:grid-cols-[1.5fr_1.2fr_1fr_1fr_40px]">
                 <Field label={`الحساب — ${index + 1}`}>
