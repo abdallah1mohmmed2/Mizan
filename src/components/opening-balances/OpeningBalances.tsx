@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus, Scale, Trash2, CheckCircle2, AlertTriangle, LockKeyhole } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { PARTIES, type Account } from "@/lib/demo-data";
@@ -31,20 +31,13 @@ const validISODate = (value: string) =>
 
 export function OpeningBalances() {
   const { accounts, entries, company, rates, submitEntry, toast, storageReady, storageError } = useApp();
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState("2026-01-01");
   const [cur, setCur] = useState<CurCode>("YER");
   const [rate, setRate] = useState("1");
   const [description, setDescription] = useState("قيد الأرصدة الافتتاحية");
   const [lines, setLines] = useState<OpeningLine[]>([blankLine(), blankLine()]);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!storageReady) return;
-    setDate(company.fiscalYearStart);
-    setCur(company.baseCurrency);
-    setRate(String(rates[company.baseCurrency]));
-  }, [storageReady, company.fiscalYearStart, company.baseCurrency, rates]);
 
   const availableAccounts = useMemo(
     () => accounts.filter((a) => a.leaf && (!a.cur || a.cur === cur)),
