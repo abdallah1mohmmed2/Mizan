@@ -7,15 +7,14 @@ import { Btn, ErrorList, Field, Modal, inputCls } from "../ui/ui";
 import type { SourceDocumentLine } from "@/lib/demo-data";
 import { itemWarehouseBalance } from "@/lib/inventory";
 import { partyBalances } from "@/lib/accounting";
-import { fmtNum } from "@/lib/format";
+import { fmtNum, round2 } from "@/lib/format";
 
 interface L { item: string; qty: string; price: string }
-const CASH = [["1101", "الصندوق الرئيسي"], ["1102", "صندوق فرع عدن"], ["1111", "بنك الكريمي"]] as const;
 
 export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
   const { entries, submitEntry, closeModal, toast, money, items, warehouses, parties, accounts } = useApp();
   const sale = kind === "sale";
-  const [date, setDate] = useState(DEMO_TODAY);
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [pay, setPay] = useState<"cash" | "credit">("credit");
   const [party, setParty] = useState("");
   const [cash, setCash] = useState("1101");
@@ -45,14 +44,20 @@ export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
     const errs: string[] = [];
     const valid = lines.filter((l) => l.item);
     if (!valid.length) errs.push("أضف صنفاً واحداً على الأقل.");
+    const requestedByItem = new Map<string, number>();
     valid.forEach((l, i) => {
       const it = availableItems.find((x) => x.code === l.item)!;
       if (!(Number(l.qty) > 0)) errs.push(`السطر ${i + 1}: الكمية يجب أن تكون أكبر من صفر.`);
       if (!(Number(l.price) > 0)) errs.push(`السطر ${i + 1}: السعر يجب أن يكون أكبر من صفر.`);
-      if (sale && (!availableWarehouses.some((w) => w.id === warehouseId) ||
-        Number(l.qty) > itemWarehouseBalance(entries, items, warehouses, it.code, warehouseId))) {
-        errs.push(`السطر ${i + 1}: الكمية المطلوبة من «${it.name}» أكبر من الرصيد المتاح في المستودع المحدد.`);
+      if (Number.isFinite(Number(l.qty)) && Number(l.qty) > 0) requestedByItem.set(it.code, (requestedByItem.get(it.code) ?? 0) + Number(l.qty));
+    });
+    if (sale) for (const [code, quantity] of requestedByItem) {
+      const item = availableItems.find((candidate) => candidate.code === code);
+      if (item && quantity > itemWarehouseBalance(entries, items, warehouses, code, warehouseId)) {
+        errs.push(`إجمالي الكمية المطلوبة من «${item.name}» يتجاوز الرصيد المتاح في المستودع المحدد.`);
       }
+    }
+    if (false) {
     });
     if (pay === "credit" && !p) errs.push(`يرجى اختيار ${sale ? "عميلاً" : "مورداً"} نشطاً للفاتورة الآجلة.`);
     if (!availableWarehouses.some((w) => w.id === warehouseId)) errs.push("اختر مستودعاً نشطاً.");
@@ -62,8 +67,8 @@ export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
     if (overLimit && !override) errs.push("هذه الفاتورة تتجاوز حد الائتمان للعميل. أكّد التجاوز بصلاحية المدير للمتابعة.");
     if (errs.length) { setErrors(errs); return; }
 
-    const t = Math.round(total);
-    const c = Math.round(cogs);
+    const t = round2(total);
+    const c = round2(cogs);
     const partyId = pay === "credit" ? party : undefined;
     const name = p?.name ?? (sale ? "عميل نقدي" : "مورد نقدي");
     const documentLines: SourceDocumentLine[] = valid.map((line) => {
@@ -72,8 +77,8 @@ export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
       const unitPrice = Number(line.price);
       return {
         itemCode: item.code, itemName: item.name, unit: item.unit, quantity, unitPrice,
-        lineTotal: Math.round(quantity * unitPrice * 100) / 100,
-        ...(sale ? { costTotal: Math.round(quantity * item.cost * 100) / 100 } : {}),
+        lineTotal: round2(quantity * unitPrice),
+        ...(sale ? { costTotal: round2(quantity * item.cost) } : {}),
       };
     });
     const lns = sale
