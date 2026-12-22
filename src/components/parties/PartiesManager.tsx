@@ -10,10 +10,10 @@ import { CURRENCIES, CUR_CODES, type CurCode } from "@/lib/format";
 
 type Kind = Party["kind"];
 type Draft = { name: string; kind: Kind; city: string; phone: string; limit: string; cur: CurCode };
-const blank = (kind: Kind = "customer"): Draft => ({ name: "", kind, city: "", phone: "", limit: "", cur: "YER" });
+const blank = (kind: Kind = "customer", base: CurCode = "YER"): Draft => ({ name: "", kind, city: "", phone: "", limit: "", cur: base });
 
 export function PartiesManager() {
-  const { parties, entries, addParty, updateParty, setPartyActive, money, toast, storageReady, storageError } = useApp();
+  const { parties, entries, addParty, updateParty, setPartyActive, money, toast, storageReady, storageError, company } = useApp();
   const [kind, setKind] = useState<Kind | "all">("all");
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft>(blank());
@@ -29,11 +29,11 @@ export function PartiesManager() {
     .sort((a, b) => a.name.localeCompare(b.name, "ar"));
 
   const beginAdd = (nextKind: Kind = "customer") => {
-    setEditing(null); setDraft(blank(nextKind)); setShowForm(true);
+    setEditing(null); setDraft(blank(nextKind, company.baseCurrency)); setShowForm(true);
   };
   const beginEdit = (party: Party) => {
     setEditing(party);
-    setDraft({ name: party.name, kind: party.kind, city: party.city, phone: party.phone, limit: party.limit === undefined ? "" : String(party.limit), cur: party.cur ?? "YER" });
+    setDraft({ name: party.name, kind: party.kind, city: party.city, phone: party.phone, limit: party.limit === undefined ? "" : String(party.limit), cur: party.cur ?? company.baseCurrency });
     setShowForm(true);
   };
   const save = () => {

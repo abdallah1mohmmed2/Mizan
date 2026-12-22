@@ -13,7 +13,7 @@ const localISODate = () => {
 };
 
 export function VoucherModal({ kind }: { kind: "receipt" | "payment" }) {
-  const { entries, accounts, parties: allParties, submitEntry, closeModal, toast, rates, money, storageReady, storageError } = useApp();
+  const { entries, accounts, parties: allParties, submitEntry, closeModal, toast, rates, money, storageReady, storageError, company } = useApp();
   const isReceipt = kind === "receipt";
   const [date, setDate] = useState(localISODate);
   const [party, setParty] = useState("");
@@ -28,8 +28,8 @@ export function VoucherModal({ kind }: { kind: "receipt" | "payment" }) {
     [accounts],
   );
   const cashAcc = cashAccounts.find((a) => a.code === cash);
-  const cur: CurCode = cashAcc?.cur ?? "YER";
-  const rate = cur === "YER" ? 1 : Number(rateStr);
+  const cur: CurCode = cashAcc?.cur ?? company.baseCurrency;
+  const rate = cur === company.baseCurrency ? 1 : Number(rateStr);
   const amt = amount.trim() === "" ? 0 : Number(amount);
   const parties = allParties.filter((p) => p.kind === (isReceipt ? "customer" : "supplier") && p.active !== false);
   const selectedParty = parties.find((p) => p.id === party);

@@ -28,11 +28,11 @@ export function AccountSelect({ accounts, value, onChange, className = "" }: { a
 }
 
 export function JournalEntryModal() {
-  const { submitEntry, closeModal, toast, rates, accounts, parties } = useApp();
+  const { submitEntry, closeModal, toast, rates, accounts, parties, company } = useApp();
   const [date, setDate] = useState(localISODate);
   const [desc, setDesc] = useState("");
-  const [cur, setCur] = useState<CurCode>("YER");
-  const [rate, setRate] = useState(String(rates.YER));
+  const [cur, setCur] = useState<CurCode>(company.baseCurrency);
+  const [rate, setRate] = useState("1");
   const [lines, setLines] = useState<L[]>([blank(), blank()]);
   const [errors, setErrors] = useState<string[]>([]);
 
@@ -81,11 +81,11 @@ export function JournalEntryModal() {
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Field label="تاريخ القيد"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /></Field>
         <Field label="العملة">
-          <select value={cur} onChange={(e) => { const c = e.target.value as CurCode; setCur(c); setRate(String(rates[c])); }} className={inputCls}>
+          <select value={cur} onChange={(e) => { const c = e.target.value as CurCode; setCur(c); setRate(String(c === company.baseCurrency ? 1 : rates[c])); }} className={inputCls}>
             {CUR_CODES.map((c) => <option key={c} value={c}>{CURRENCIES[c].name}</option>)}
           </select>
         </Field>
-        <Field label="سعر الصرف المحفوظ" hint={cur === "YER" ? "العملة الأساسية" : "يُحفظ مع القيد ولا يتغير لاحقاً"}>
+        <Field label="سعر الصرف المحفوظ" hint={cur === company.baseCurrency ? "العملة الأساسية" : "يُحفظ مع القيد ولا يتغير لاحقاً"}>
           <input type="number" min={0} step="any" value={rate} disabled={cur === "YER"} onChange={(e) => setRate(e.target.value)} className={`${inputCls} num disabled:bg-slate-100`} />
         </Field>
         <Field label="نوع القيد"><input value="قيد يدوي" disabled className={`${inputCls} bg-slate-100`} /></Field>

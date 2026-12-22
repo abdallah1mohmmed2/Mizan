@@ -15,11 +15,11 @@ const initialLine = (): InvoiceLine => ({ itemCode: "", quantity: "1", unitPrice
 
 export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
   const isSale = kind === "sale";
-  const { parties, entries, accounts, items, warehouses, rates, submitEntry, toast, storageReady, storageError } = useApp();
+  const { parties, entries, accounts, items, warehouses, rates, company, submitEntry, toast, storageReady, storageError } = useApp();
   const [partyId, setPartyId] = useState("");
   const [date, setDate] = useState(localISODate);
-  const [cur, setCur] = useState<CurCode>("YER");
-  const [rate, setRate] = useState(String(rates.YER));
+  const [cur, setCur] = useState<CurCode>(company.baseCurrency);
+  const [rate, setRate] = useState("1");
   const [paid, setPaid] = useState("0");
   const [settlementAccount, setSettlementAccount] = useState("");
   const [warehouseId, setWarehouseId] = useState(warehouses.find((warehouse) => warehouse.active)?.id ?? "");
@@ -29,7 +29,7 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
 
   const partyKind = isSale ? "customer" : "supplier";
   const availableParties = parties.filter((p) => p.kind === partyKind && p.active !== false);
-  const cashAccounts = accounts.filter((a) => a.leaf && (a.role === "cash" || a.role === "bank") && (!a.cur || a.cur === cur));
+  const cashAccounts = accounts.filter((a) => a.leaf && (a.role === "cash" || a.role === "bank") && (a.cur ?? company.baseCurrency) === cur);
   const selectedParty = availableParties.find((p) => p.id === partyId);
   const availableItems = items.filter((item) => item.active !== false);
   const availableWarehouses = warehouses.filter((warehouse) => warehouse.active);
@@ -72,7 +72,7 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
 
   const changeCurrency = (next: CurCode) => {
     setCur(next);
-    setRate(String(rates[next]));
+    setRate(String(next === company.baseCurrency ? 1 : rates[next]));
     setLines((current) => current.map((line) => {
       const item = items.find((candidate) => candidate.code === line.itemCode);
       return { ...line, unitPrice: item ? String(round2((isSale ? item.price : item.cost) / rates[next])) : "" };
@@ -168,7 +168,7 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
           <label className="text-xs font-semibold text-muted">{isSale ? "العميل" : "المورد"}<select value={partyId} onChange={(e) => setPartyId(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"><option value="">اختر {isSale ? "العميل" : "المورد"}</option>{availableParties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}</select></label>
           <label className="text-xs font-semibold text-muted">تاريخ الفاتورة<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"/></label>
           <label className="text-xs font-semibold text-muted">العملة<select value={cur} onChange={(e) => changeCurrency(e.target.value as CurCode)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink">{CUR_CODES.map((code) => <option key={code} value={code}>{CURRENCIES[code].name}</option>)}</select></label>
-          <label className="text-xs font-semibold text-muted">سعر الصرف إلى الريال اليمني<input type="number" min="0.000001" step="any" value={rate} onChange={(e) => setRate(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"/></label>\n          <label className="text-xs font-semibold text-muted">المستودع<select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"><option value="">اختر المستودع</option>{availableWarehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label>
+          <label className="text-xs font-semibold text-muted">سعر الصرف إلى العملة الأساسية<input type="number" min="0.000001" step="any" value={rate} onChange={(e) => setRate(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"/></label>\n          <label className="text-xs font-semibold text-muted">المستودع<select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"><option value="">اختر المستودع</option>{availableWarehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label>
         </div>
 
         <div className="mt-5 overflow-x-auto rounded-lg border border-line">

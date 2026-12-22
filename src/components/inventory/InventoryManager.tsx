@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { buildStockOpeningEntry, itemTotalBalance, itemWarehouseBalance, lowStockItems } from "@/lib/inventory";
-import { fmtMoney, localISODate } from "@/lib/format";
+import { CURRENCIES, fmtMoney, localISODate } from "@/lib/format";
 
 type Mode = "items" | "inventory";
 
@@ -101,7 +101,7 @@ export function InventoryManager({ mode }: { mode: Mode }) {
     const result = submitEntry({
       date: localISODate(),
       desc: "تحويل مخزون – " + item.name,
-      type: "transfer", cur: "YER", rate: 1,
+      type: "transfer", cur: company.baseCurrency, rate: 1,
       lines: [{ acc: "1131", dr: value, cr: 0, memo: "إلى مستودع آخر" }, { acc: "1131", dr: 0, cr: value, memo: "من المستودع المصدر" }],
       auto: true,
       document: {
@@ -178,12 +178,12 @@ export function InventoryManager({ mode }: { mode: Mode }) {
           <label className="text-xs font-semibold text-muted">الباركود<input value={barcode} onChange={(e) => setBarcode(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line px-3 text-sm"/></label>
           <label className="text-xs font-semibold text-muted">اسم الصنف<input value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line px-3 text-sm"/></label>
           <label className="text-xs font-semibold text-muted">وحدة القياس<input value={unit} onChange={(e) => setUnit(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line px-3 text-sm"/></label>
-          <label className="text-xs font-semibold text-muted">تكلفة الوحدة (ر.ي)<input type="number" min="0" value={cost} onChange={(e) => setCost(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line px-3 text-sm"/></label>
-          <label className="text-xs font-semibold text-muted">سعر البيع (ر.ي)<input type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line px-3 text-sm"/></label>
+          <label className="text-xs font-semibold text-muted">تكلفة الوحدة ({CURRENCIES[company.baseCurrency].symbol})<input type="number" min="0" value={cost} onChange={(e) => setCost(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line px-3 text-sm"/></label>
+          <label className="text-xs font-semibold text-muted">سعر البيع ({CURRENCIES[company.baseCurrency].symbol})<input type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line px-3 text-sm"/></label>
           <label className="text-xs font-semibold text-muted">الرصيد الافتتاحي<input type="number" min="0" value={opening} onChange={(e) => setOpening(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line px-3 text-sm"/></label>
           <label className="text-xs font-semibold text-muted">حد إعادة الطلب<input type="number" min="0" value={reorder} onChange={(e) => setReorder(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line px-3 text-sm"/></label>
         </div>
-        <p className="mt-2 text-xs text-muted">الرصيد الافتتاحي للصنف يُسجل في المستودع الأول. استخدم أسعار التكلفة والبيع بالريال اليمني كعملة أساس.</p>
+        <p className="mt-2 text-xs text-muted">الرصيد الافتتاحي للصنف يُسجل في المستودع الأول. تُسجل تكلفة الصنف وسعره بالعملة الأساسية الحالية للشركة.</p>
         <button onClick={saveItem} className="mt-4 h-10 rounded-md bg-navy-800 px-5 text-sm font-bold text-white">حفظ الصنف</button>
       </section>
 
@@ -196,7 +196,7 @@ export function InventoryManager({ mode }: { mode: Mode }) {
           <table className="w-full min-w-[760px] text-right text-sm">
             <thead className="bg-navy-50 text-xs text-navy-800"><tr><th className="px-3 py-3">الرمز</th><th className="px-3 py-3">الصنف</th><th className="px-3 py-3">الباركود</th><th className="px-3 py-3">التكلفة</th><th className="px-3 py-3">سعر البيع</th>{mode === "items" ? <th className="px-3 py-3">حد الطلب</th> : warehouses.filter((warehouse) => warehouse.active).map((warehouse) => <th key={warehouse.id} className="px-3 py-3">{warehouse.name}</th>)}<th className="px-3 py-3">الإجمالي</th></tr></thead>
             <tbody>{filtered.map((item) => <tr key={item.code} className="border-t border-line">
-              <td className="px-3 py-3 font-mono text-xs">{item.code}</td><td className="px-3 py-3 font-semibold">{item.name}<div className="text-[11px] font-normal text-muted">{item.unit}</div></td><td className="px-3 py-3 font-mono text-xs">{item.barcode || "—"}</td><td className="px-3 py-3">{fmtMoney(item.cost)}</td><td className="px-3 py-3">{fmtMoney(item.price)}</td>
+              <td className="px-3 py-3 font-mono text-xs">{item.code}</td><td className="px-3 py-3 font-semibold">{item.name}<div className="text-[11px] font-normal text-muted">{item.unit}</div></td><td className="px-3 py-3 font-mono text-xs">{item.barcode || "—"}</td><td className="px-3 py-3">{fmtMoney(item.cost, company.baseCurrency)}</td><td className="px-3 py-3">{fmtMoney(item.price, company.baseCurrency)}</td>
               {mode === "items" ? <td className="px-3 py-3">{item.reorder}</td> : warehouses.filter((warehouse) => warehouse.active).map((warehouse) => <td key={warehouse.id} className="px-3 py-3 tabular-nums">{itemWarehouseBalance(entries, items, warehouses, item.code, warehouse.id)} {item.unit}</td>)}
               <td className="px-3 py-3 font-bold">{itemTotalBalance(entries, items, warehouses, item.code)} {item.unit}</td>
             </tr>)}

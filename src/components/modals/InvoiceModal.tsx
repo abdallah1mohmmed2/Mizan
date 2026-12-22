@@ -12,12 +12,12 @@ import { fmtNum, localISODate, round2 } from "@/lib/format";
 interface L { item: string; qty: string; price: string }
 
 export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
-  const { entries, submitEntry, closeModal, toast, money, items, warehouses, parties, accounts } = useApp();
+  const { entries, submitEntry, closeModal, toast, money, items, warehouses, parties, accounts, company } = useApp();
   const sale = kind === "sale";
   const [date, setDate] = useState(localISODate);
   const [pay, setPay] = useState<"cash" | "credit">("credit");
   const [party, setParty] = useState("");
-  const [cash, setCash] = useState(() => accounts.find((account) => account.leaf && (account.role === "cash" || account.role === "bank") && (!account.cur || account.cur === "YER"))?.code ?? "");
+  const [cash, setCash] = useState(() => accounts.find((account) => account.leaf && (account.role === "cash" || account.role === "bank") && (!account.cur || (account.cur ?? company.baseCurrency) === company.baseCurrency))?.code ?? "");
   const [warehouseId, setWarehouseId] = useState(warehouses.find((w) => w.active)?.id ?? "");
   const [lines, setLines] = useState<L[]>([{ item: "", qty: "1", price: "" }]);
   const [override, setOverride] = useState(false);
@@ -91,7 +91,7 @@ export function InvoiceModal({ kind }: { kind: "sale" | "purchase" }) {
         ];
     const r = submitEntry({
       date, desc: `${sale ? "فاتورة بيع" : "فاتورة شراء"} ${pay === "cash" ? "نقدي" : "آجل"} – ${name}`,
-      type: sale ? "sales" : "purchase", cur: "YER", rate: 1, lines: lns, auto: true,
+      type: sale ? "sales" : "purchase", cur: company.baseCurrency, rate: 1, lines: lns, auto: true,
       document: {
         kind: sale ? "sale" : "purchase", partyId: partyId ?? "", partyName: name,
         paidAmount: pay === "cash" ? t : 0, dueAmount: pay === "credit" ? t : 0,
