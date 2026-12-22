@@ -14,7 +14,12 @@ export function registerAccounts(accounts: Account[]) {
 }
 
 export let leafAccounts = ACCOUNTS.filter((a) => a.leaf);
-export const partyMap = new Map(PARTIES.map((p) => [p.id, p]));
+export const partyMap = new Map(PARTIES.map((p) => [p.id, { ...p, active: p.active ?? true }]));
+/** Replace the party registry after local restore or a customer/supplier change. */
+export function registerParties(parties: import("./demo-data").Party[]) {
+  partyMap.clear();
+  for (const party of parties) partyMap.set(party.id, { ...party, active: party.active ?? true });
+}
 export const accName = (code: string) => accMap.get(code)?.name ?? code;
 export const partyName = (id?: string) => (id ? partyMap.get(id)?.name ?? id : "");
 
@@ -200,9 +205,9 @@ export function validateEntry(inp: EntryInput, mode: "post" | "draft"): string[]
     if (l.dr > Number.MAX_SAFE_INTEGER || l.cr > Number.MAX_SAFE_INTEGER)
       errs.push(`السطر ${n}: المبلغ أكبر من الحد الآمن للأرقام.`);
     if (!(l.dr > 0) && !(l.cr > 0)) errs.push(`السطر ${n}: أدخل مبلغاً مديناً أو دائناً.`);
-    if (a?.role === "ar" && l.party && !PARTIES.some((p) => p.id === l.party && p.kind === "customer"))
+    if (a?.role === "ar" && l.party && !(partyMap.get(l.party)?.kind === "customer" && partyMap.get(l.party)?.active !== false))
       errs.push(`السطر ${n}: الطرف المحدد ليس عميلاً مسجلاً.`);
-    if (a?.role === "ap" && l.party && !PARTIES.some((p) => p.id === l.party && p.kind === "supplier"))
+    if (a?.role === "ap" && l.party && !(partyMap.get(l.party)?.kind === "supplier" && partyMap.get(l.party)?.active !== false))
       errs.push(`السطر ${n}: الطرف المحدد ليس مورداً مسجلاً.`);
   });
   if (mode === "post") {
@@ -293,7 +298,7 @@ export interface CreditRow { party: string; name: string; balance: number; limit
 
 export function creditStatus(es: JEntry[]): CreditRow[] {
   const bal = partyBalances(es, "customer");
-  return PARTIES.filter((p) => p.kind === "customer").map((p) => {
+  return [...partyMap.values()].filter((p) => p.kind === "customer" && p.active !== false).map((p) => {
     const balance = bal.get(p.id) ?? 0;
     const limit = p.limit ?? 0;
     return { party: p.id, name: p.name, balance, limit, over: Math.max(0, balance - limit), usage: limit ? balance / limit : 0 };
