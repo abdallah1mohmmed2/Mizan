@@ -143,6 +143,7 @@ export interface JEntry {
   user: string;
   reverses?: string;
   reversedBy?: string;
+  openingKey?: string;
 }
 
 export interface Item {
