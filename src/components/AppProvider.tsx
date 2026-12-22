@@ -411,7 +411,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const preview = buildCurrencyMigration({
         company, ledgerBaseCurrency: getLedgerBaseCurrency(), rates,
-        entries: entriesRef.current, items, parties, target,
+        entries: entriesRef.current, items, parties, accounts, target,
         approvedBy: company.user || "مدير الجهاز", auditId: "PREVIEW",
         at: new Date().toISOString(),
       });
@@ -441,7 +441,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       const ledgerBaseCurrency = getLedgerBaseCurrency();
       const result = buildCurrencyMigration({
-        company, ledgerBaseCurrency, rates, entries: currentEntries, items, parties,
+        company, ledgerBaseCurrency, rates, entries: currentEntries, items, parties, accounts,
         target, approvedBy: company.user.trim() || "مدير الجهاز",
         auditId: crypto.randomUUID(), at: new Date().toISOString(),
       });
@@ -449,7 +449,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         expectedSnapshotUpdatedAt: snapshot.updatedAt,
         audit: result.audit,
         snapshot: {
-          schemaVersion: 6, company: result.company, accounts,
+          schemaVersion: 6, company: result.company, accounts: result.accounts,
           parties: result.parties, items: result.items, warehouses,
           entries: result.entries, rates: result.rates, displayCur,
         },
@@ -457,6 +457,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       snapshotRevisionRef.current = migratedRevision;
       skipNextAutoSave.current = true;
       setCompany(result.company);
+      setAccounts(result.accounts);
+      registerAccounts(result.accounts);
       setRates(result.rates);
       setItems(result.items);
       setParties(result.parties);

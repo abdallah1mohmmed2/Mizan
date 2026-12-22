@@ -41,6 +41,7 @@ export interface StoredMigrationAudit {
   entriesCount: number;
   itemsCount: number;
   partiesCount: number;
+  accountsPinnedCount: number;
 }
 export interface AtomicMigrationInput {
   snapshot: Omit<LocalSnapshot, "updatedAt">;

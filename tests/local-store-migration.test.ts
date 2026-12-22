@@ -19,7 +19,7 @@ const audit = {
   approvedBy: "مدير", approvedRate: 425, factor: 1 / 425,
   ratesBefore: { YER: 1, SAR: 425, USD: 1600 },
   ratesAfter: { YER: 1 / 425, SAR: 1, USD: 1600 / 425 },
-  entriesCount: 0, itemsCount: 0, partiesCount: 0,
+  entriesCount: 0, itemsCount: 0, partiesCount: 0, accountsPinnedCount: 0,
 };
 
 test("الترحيل الذري يحفظ النسخة السابقة والسجل والنسخة الجديدة معاً", async () => {

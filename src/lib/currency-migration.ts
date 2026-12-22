@@ -1,4 +1,4 @@
-import type { CompanyProfile, Item, JEntry, Party } from "./demo-data";
+import type { Account, CompanyProfile, Item, JEntry, Party } from "./demo-data";
 import type { CurCode } from "./format";
 
 export interface CurrencyMigrationAudit {
@@ -14,6 +14,7 @@ export interface CurrencyMigrationAudit {
   entriesCount: number;
   itemsCount: number;
   partiesCount: number;
+  accountsPinnedCount: number;
 }
 
 export interface CurrencyMigrationInput {
@@ -24,6 +25,7 @@ export interface CurrencyMigrationInput {
   entries: JEntry[];
   items: Item[];
   parties: Party[];
+  accounts?: Account[];
   target: CurCode;
   approvedBy: string;
   auditId: string;
@@ -36,6 +38,7 @@ export interface CurrencyMigrationResult {
   entries: JEntry[];
   items: Item[];
   parties: Party[];
+  accounts: Account[];
   audit: CurrencyMigrationAudit;
 }
 
@@ -121,6 +124,11 @@ export function buildCurrencyMigration(input: CurrencyMigrationInput): CurrencyM
     cost: item.cost * factor,
     price: item.price * factor,
   }));
+  const migratedAccounts = (input.accounts ?? []).map((account) =>
+    (account.role === "cash" || account.role === "bank") && !account.cur
+      ? { ...account, cur: input.ledgerBaseCurrency }
+      : account,
+  );
   const migratedParties = parties.map((party) => ({
     ...party,
     ...(party.limit === undefined ? {} : { limit: party.limit * factor }),
@@ -137,6 +145,7 @@ export function buildCurrencyMigration(input: CurrencyMigrationInput): CurrencyM
     entries: migratedEntries,
     items: migratedItems,
     parties: migratedParties,
+    accounts: migratedAccounts,
     audit: {
       id: input.auditId,
       from: input.ledgerBaseCurrency,
@@ -150,6 +159,9 @@ export function buildCurrencyMigration(input: CurrencyMigrationInput): CurrencyM
       entriesCount: entries.length,
       itemsCount: items.length,
       partiesCount: parties.length,
+      accountsPinnedCount: migratedAccounts.filter((account, index) =>
+        (input.accounts?.[index]?.role === "cash" || input.accounts?.[index]?.role === "bank") && !input.accounts?.[index]?.cur,
+      ).length,
     },
   };
 }

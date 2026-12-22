@@ -110,7 +110,7 @@ export function OpeningBalances() {
             </select>
           </Field>
           <Field label="سعر الصرف المحفوظ" hint={cur === company.baseCurrency ? "عملة الأساس المحاسبية الحالية" : "يُحفظ داخل القيد ولا يتغير بتعديل الأسعار لاحقاً"}>
-            <input type="number" min="0.000001" step="any" value={rate} onChange={(e) => setRate(e.target.value)} className={inputClass} disabled={!storageReady || saving || cur === "YER"} />
+            <input type="number" min="0.000001" step="any" value={rate} onChange={(e) => setRate(e.target.value)} className={inputClass} disabled={!storageReady || saving || cur === company.baseCurrency} />
           </Field>
           <Field label="بيان القيد" className="md:col-span-3">
             <input value={description} onChange={(e) => setDescription(e.target.value)} className={inputClass} disabled={!storageReady || saving} />
