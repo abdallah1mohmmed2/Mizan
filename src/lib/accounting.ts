@@ -239,6 +239,56 @@ export function nextId(es: JEntry[]): string {
   return `E${String(max + 1).padStart(5, "0")}`;
 }
 
+
+export type ReversalBuildResult =
+  | { ok: true; entry: JEntry }
+  | { ok: false; error: string };
+
+/** Build a validated, one-time reversal without mutating the source entry. */
+export function buildReversalEntry(
+  original: JEntry,
+  entries: JEntry[],
+  date: string,
+  user: string,
+  reason?: string,
+): ReversalBuildResult {
+  if (!entries.some((entry) => entry.id === original.id) ||
+      original.status !== "posted" ||
+      original.reversedBy ||
+      original.type === "reversal" ||
+      Boolean(original.reverses) ||
+      entries.some((entry) => entry.reverses === original.id)) {
+    return { ok: false, error: "يسمح بعكس القيد المرحّل الأصلي مرة واحدة فقط، ولا يمكن عكس قيد عكسي." };
+  }
+  const reversal: JEntry = {
+    id: nextId(entries),
+    no: nextNo(entries, "JV"),
+    date,
+    desc: `قيد عكسي للقيد ${original.no}${reason ? ` – السبب: ${reason}` : ""}`,
+    type: "reversal",
+    cur: original.cur,
+    rate: original.rate,
+    lines: original.lines.map((line) => ({ ...line, dr: line.cr, cr: line.dr })),
+    status: "posted",
+    auto: true,
+    user,
+    reverses: original.id,
+  };
+  const errors = validateEntry({
+    date: reversal.date,
+    desc: reversal.desc,
+    type: reversal.type,
+    cur: reversal.cur,
+    rate: reversal.rate,
+    lines: reversal.lines,
+    auto: reversal.auto,
+    reverses: reversal.reverses,
+  }, "post");
+  return errors.length
+    ? { ok: false, error: errors[0] }
+    : { ok: true, entry: reversal };
+}
+
 export const TYPE_LABEL: Record<EntryType, string> = {
   opening: "افتتاحي", sales: "مبيعات", purchase: "مشتريات", receipt: "سند قبض",
   payment: "سند صرف", expense: "مصروف", manual: "يدوي", depreciation: "إهلاك",
