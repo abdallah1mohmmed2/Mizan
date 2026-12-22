@@ -253,7 +253,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const entry: JEntry = {
       id: nextId(entries), no: nextNo(entries, prefix), date: inp.date, desc: inp.desc.trim(),
       type: inp.type, cur: inp.cur, rate: inp.rate, lines, status: mode === "post" ? "posted" : "draft",
-      auto: inp.auto, user: company.user || COMPANY.user, reverses: inp.reverses, openingKey,
+      auto: inp.auto, user: company.user || COMPANY.user, reverses: inp.reverses, openingKey, document: inp.document,
     };
     setEntries((es) => [...es, entry]);
     return { ok: true, errors: [], entry };
