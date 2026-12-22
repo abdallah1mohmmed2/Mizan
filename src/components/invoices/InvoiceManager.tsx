@@ -87,7 +87,9 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
     if (storageError) nextErrors.push(storageError);
     if (!selectedParty) nextErrors.push(isSale ? "اختر عميلاً نشطاً." : "اختر مورداً نشطاً.");
     if (!availableWarehouses.some((warehouse) => warehouse.id === warehouseId)) nextErrors.push("اختر مستودعاً نشطاً.");
-    if (isSale && calculated.details.some((line) => line.valid && itemWarehouseBalance(entries, items, warehouses, line.item!.code, warehouseId) < line.quantity)) nextErrors.push("الكمية المطلوبة تتجاوز الرصيد المتاح في المستودع المحدد.");
+    const requestedByItem = new Map<string, number>();
+    for (const line of calculated.details) if (line.valid && line.item) requestedByItem.set(line.item.code, (requestedByItem.get(line.item.code) ?? 0) + line.quantity);
+    if (isSale && [...requestedByItem.entries()].some(([code, quantity]) => itemWarehouseBalance(entries, items, warehouses, code, warehouseId) < quantity)) nextErrors.push("إجمالي الكمية المطلوبة للصنف يتجاوز الرصيد المتاح في المستودع المحدد.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z")) ||
       new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date) nextErrors.push("تاريخ الفاتورة غير صالح.");
     if (!Number.isFinite(Number(rate)) || Number(rate) <= 0) nextErrors.push("سعر الصرف يجب أن يكون أكبر من صفر.");
