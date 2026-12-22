@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from "react";
 import { ACCOUNTS, COMPANY, DEFAULT_RATES, PARTIES, ITEMS, DEFAULT_WAREHOUSES, type Account, type CompanyProfile, type JEntry, type Party, type Item, type Warehouse } from "@/lib/demo-data";
 import { fmtMoney, type CurCode } from "@/lib/format";
@@ -97,6 +97,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [readAlerts, setRead] = useState<Set<string>>(new Set());
   const [storageReady, setStorageReady] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
+  const reversalLocks = useRef<Set<string>>(new Set());
 
   // Restore the last durable local snapshot before enabling writes.
   useEffect(() => {
@@ -319,10 +320,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast("warn", "لا يمكن عكس هذا القيد", "القيد غير موجود.");
       return false;
     }
+    if (reversalLocks.current.has(id)) {
+      toast("warn", "لا يمكن عكس هذا القيد", "بدأ عكس هذا القيد بالفعل.");
+      return false;
+    }
+    reversalLocks.current.add(id);
     const result = buildReversalEntry(
       original, entries, new Date().toISOString().slice(0, 10), COMPANY.user, reason,
     );
     if (!result.ok) {
+      reversalLocks.current.delete(id);
       toast("warn", "لا يمكن عكس هذا القيد", result.error);
       return false;
     }
