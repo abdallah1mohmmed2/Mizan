@@ -8,10 +8,11 @@ import { useApp } from "@/components/AppProvider";
 import { accName, lineBase, TYPE_LABEL } from "@/lib/accounting";
 import { fmtDate, fmtMoney, round2 } from "@/lib/format";
 import type { SourceDocument } from "@/lib/demo-data";
+import type { CurCode } from "@/lib/format";
 
 type StatementRow = {
   key: string; date: string; no: string; description: string; type: string;
-  debit: number; credit: number; balance: number; document?: SourceDocument;
+  debit: number; credit: number; balance: number; document?: SourceDocument; documentCurrency?: CurCode;
 };
 
 function validDate(value: string) {
@@ -59,7 +60,7 @@ export function PartyStatement() {
       return {
         key: m.entry.id + "-" + m.index + "-" + index,
         date: m.entry.date, no: m.entry.no, description: m.entry.desc,
-        type: TYPE_LABEL[m.entry.type], debit: m.debit, credit: m.credit, balance: running, document: m.entry.document,
+        type: TYPE_LABEL[m.entry.type], debit: m.debit, credit: m.credit, balance: running, document: m.entry.document, documentCurrency: m.entry.cur,
       };
     });
     return {
@@ -138,7 +139,7 @@ export function PartyStatement() {
             <tbody>
               <tr className="border-t border-line bg-slate-50 font-semibold"><td colSpan={4} className="px-3 py-3">رصيد مرحّل قبل الفترة</td><td colSpan={3} className="px-3 py-3">{balanceLabel(statement.opening)}</td></tr>
               {statement.rows.map((row) => <tr key={row.key} className="border-t border-line">
-                <td className="whitespace-nowrap px-3 py-3">{fmtDate(row.date)}</td><td className="px-3 py-3 font-mono text-xs">{row.no}</td><td className="px-3 py-3">{row.description}{row.document && <div className="mt-1 rounded bg-slate-50 p-2 text-[11px] leading-relaxed text-muted"><div className="font-bold text-navy-800">تفاصيل المستند الأصلي · {row.document.kind === "sale" ? "فاتورة بيع" : "فاتورة شراء"}</div><div>الإجمالي: {fmtMoney(row.document.lines.reduce((sum, line) => sum + line.lineTotal, 0), "YER")} · المدفوع: {fmtMoney(row.document.paidAmount, "YER")} · المتبقي: {fmtMoney(row.document.dueAmount, "YER")}</div><ul className="mt-1 list-disc pe-4">{row.document.lines.map((line, lineIndex) => <li key={lineIndex}>{line.itemName} — {line.quantity} {line.unit} × {fmtMoney(line.unitPrice, "YER")}</li>)}</ul></div>}</td><td className="px-3 py-3 text-xs">{row.type}</td>
+                <td className="whitespace-nowrap px-3 py-3">{fmtDate(row.date)}</td><td className="px-3 py-3 font-mono text-xs">{row.no}</td><td className="px-3 py-3">{row.description}{row.document && <div className="mt-1 rounded bg-slate-50 p-2 text-[11px] leading-relaxed text-muted"><div className="font-bold text-navy-800">تفاصيل المستند الأصلي · {row.document.kind === "sale" ? "فاتورة بيع" : "فاتورة شراء"}</div><div>الإجمالي: {fmtMoney(row.document.lines.reduce((sum, line) => sum + line.lineTotal, 0), row.documentCurrency ?? "YER")} · المدفوع: {fmtMoney(row.document.paidAmount, row.documentCurrency ?? "YER")} · المتبقي: {fmtMoney(row.document.dueAmount, row.documentCurrency ?? "YER")}</div><ul className="mt-1 list-disc pe-4">{row.document.lines.map((line, lineIndex) => <li key={lineIndex}>{line.itemName} — {line.quantity} {line.unit} × {fmtMoney(line.unitPrice, row.documentCurrency ?? "YER")}</li>)}</ul></div>}</td><td className="px-3 py-3 text-xs">{row.type}</td>
                 <td className="whitespace-nowrap px-3 py-3 tabular-nums">{row.debit ? fmtMoney(row.debit, "YER") : "—"}</td><td className="whitespace-nowrap px-3 py-3 tabular-nums">{row.credit ? fmtMoney(row.credit, "YER") : "—"}</td><td className="whitespace-nowrap px-3 py-3 font-bold">{balanceLabel(row.balance)}</td>
               </tr>)}
               {statement.rows.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-muted">لا توجد حركات مرحّلة لهذا الطرف ضمن الفترة المحددة.</td></tr>}
