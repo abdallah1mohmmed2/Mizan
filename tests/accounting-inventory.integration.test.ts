@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { JEntry, JLine, SourceDocument } from "@/lib/demo-data";
 import { accountBalance, buildReversalEntry, entryTotals, partyBalances, validateEntry } from "@/lib/accounting";
-import { itemTotalBalance } from "@/lib/inventory";
+import { itemTotalBalance, itemWarehouseBalance } from "@/lib/inventory";
 
 const warehouse = { id: "WH-TEST", name: "مستودع الاختبار", location: "", active: true };
 const item = { code: "T-001", barcode: "", name: "صنف اختبار", unit: "قطعة", cost: 60, price: 100, stock: 0, reorder: 0, sold: 0, prevSold: 0, active: true };
@@ -169,4 +169,54 @@ test("منشئ العكس الفعلي يربط القيدين ويمنع الع
   assert.equal(buildReversalEntry(linkedOriginal, posted, "2026-02-12", "test").ok, false);
   assert.equal(buildReversalEntry(built.entry, posted, "2026-02-12", "test").ok, false);
   assert.equal(buildReversalEntry(original, [...initial, built.entry], "2026-02-12", "test").ok, false);
+});
+
+
+test("تطابق أرصدة المستودعات والتحويل الداخلي وعكسه", () => {
+  const secondWarehouse = { id: "WH-SECOND", name: "المستودع الثاني", location: "", active: true };
+  const warehouses = [warehouse, secondWarehouse];
+  const purchase = entry("E00020", "purchase", [
+    { acc: "1131", dr: 720, cr: 0 },
+    { acc: "2101", dr: 0, cr: 720, party: supplierId },
+  ], {
+    ...doc("purchase", supplierId, [{
+      itemCode: item.code, itemName: item.name, unit: item.unit,
+      quantity: 12, unitPrice: 60, lineTotal: 720,
+    }]),
+    warehouseId: warehouse.id,
+  });
+  const transfer = entry("E00021", "transfer", [
+    { acc: "1131", dr: 300, cr: 0 },
+    { acc: "1131", dr: 0, cr: 300 },
+  ], {
+    kind: "transfer", partyId: "", partyName: "تحويل داخلي",
+    paidAmount: 0, dueAmount: 0,
+    fromWarehouseId: warehouse.id, toWarehouseId: secondWarehouse.id,
+    lines: [{
+      itemCode: item.code, itemName: item.name, unit: item.unit,
+      quantity: 5, unitPrice: 60, lineTotal: 300, costTotal: 300,
+    }],
+  });
+  const initial = [purchase, transfer];
+  assert.equal(itemWarehouseBalance(initial, [item], warehouses, item.code, warehouse.id), 7);
+  assert.equal(itemWarehouseBalance(initial, [item], warehouses, item.code, secondWarehouse.id), 5);
+  assert.equal(itemTotalBalance(initial, [item], warehouses, item.code), 12);
+
+  const transferReversal = reverse(transfer, initial);
+  const afterTransferReversal = [
+    ...initial.map((e) => e.id === transfer.id ? { ...e, reversedBy: transferReversal.id } : e),
+    transferReversal,
+  ];
+  assert.equal(itemWarehouseBalance(afterTransferReversal, [item], warehouses, item.code, warehouse.id), 12);
+  assert.equal(itemWarehouseBalance(afterTransferReversal, [item], warehouses, item.code, secondWarehouse.id), 0);
+  assert.equal(itemTotalBalance(afterTransferReversal, [item], warehouses, item.code), 12);
+
+  const purchaseReversal = reverse(purchase, afterTransferReversal);
+  const finalEntries = [
+    ...afterTransferReversal.map((e) => e.id === purchase.id ? { ...e, reversedBy: purchaseReversal.id } : e),
+    purchaseReversal,
+  ];
+  assert.equal(itemTotalBalance(finalEntries, [item], warehouses, item.code), 0);
+  assert.equal(accountBalance(finalEntries, "1131"), 0);
+  assert.equal(partyBalances(finalEntries, "supplier").get(supplierId), 0);
 });
