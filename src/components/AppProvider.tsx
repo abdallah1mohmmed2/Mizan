@@ -107,6 +107,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const reversalLocks = useRef<Set<string>>(new Set());
   const migrationLock = useRef(false);
   const skipNextAutoSave = useRef(false);
+  const snapshotRevisionRef = useRef<string | null>(null);
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   // Restore the last durable local snapshot before enabling writes.
   useEffect(() => {
@@ -114,6 +116,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void readLocalSnapshot()
       .then((snapshot) => {
         if (!active) return;
+        snapshotRevisionRef.current = snapshot?.updatedAt ?? null;
         if (snapshot !== null) {
           const ids = new Set<string>();
           const numbers = new Set<string>();
@@ -137,7 +140,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return true;
           });
           const valid =
-            (snapshot.schemaVersion === 1 || snapshot.schemaVersion === 2 || snapshot.schemaVersion === 3 || snapshot.schemaVersion === 4 || snapshot.schemaVersion === 5) &&
+            (snapshot.schemaVersion === 1 || snapshot.schemaVersion === 2 || snapshot.schemaVersion === 3 || snapshot.schemaVersion === 4 || snapshot.schemaVersion === 5 || snapshot.schemaVersion === 6) &&
             entriesValid &&
             snapshot.rates &&
             Number.isFinite(snapshot.rates.YER) && snapshot.rates.YER > 0 &&
@@ -186,13 +189,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Persist changes locally. Cloud services are deliberately not involved.
   useEffect(() => {
-    if (!storageReady || storageError) return;
+    if (!storageReady || storageError || migrationLock.current) return;
     if (skipNextAutoSave.current) { skipNextAutoSave.current = false; return; }
-    if (migrationLock.current) return;
-    void writeLocalSnapshot({ schemaVersion: 5, entries, rates, displayCur, accounts, parties, items, warehouses, company })
-      .catch((error: unknown) => {
-        setStorageError(error instanceof Error ? error.message : "تعذر حفظ البيانات محلياً.");
-      });
+    const snapshot = { schemaVersion: 6 as const, entries, rates, displayCur, accounts, parties, items, warehouses, company };
+    saveQueueRef.current = saveQueueRef.current.then(async () => {
+      const updatedAt = await writeLocalSnapshot(snapshot, snapshotRevisionRef.current);
+      snapshotRevisionRef.current = updatedAt;
+    }).catch((error: unknown) => {
+      setStorageError(error instanceof Error ? error.message : "تعذر حفظ البيانات محلياً أو تعارضت نسخة جهاز آخر.");
+    });
   }, [entries, rates, displayCur, accounts, parties, items, warehouses, company, storageReady, storageError]);
 
   const alerts = useMemo(() => buildAlerts(entries, items, warehouses), [entries, items, warehouses]);
@@ -220,7 +225,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(next.fiscalYearStart) || !Number.isFinite(Date.parse(next.fiscalYearStart + "T00:00:00Z")) || new Date(next.fiscalYearStart + "T00:00:00Z").toISOString().slice(0,10) !== next.fiscalYearStart) return { ok: false, error: "تاريخ بداية السنة المالية غير صالح." };
     setCompany({ ...next, name: next.name.trim(), activity: next.activity.trim(), branch: next.branch.trim(), phone: next.phone.trim(), address: next.address.trim(), user: next.user.trim(), role: next.role.trim() });
     return { ok: true };
-  }, []);
+  }, [company.baseCurrency]);
 
   const addAccount: Ctx["addAccount"] = useCallback((account) => {
     if (migrationLock.current) return { ok: false, error: "عمليات الكتابة موقوفة أثناء ترحيل العملة." };
@@ -411,18 +416,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (migrationLock.current) return { ok: false, error: "توجد عملية كتابة أو ترحيل جارية بالفعل." };
     migrationLock.current = true;
     try {
+      await saveQueueRef.current;
       if (!storageReady || storageError) throw new Error("التخزين المحلي غير جاهز أو يحتوي على خطأ.");
       if (!(await verifyManagerPassword(password))) throw new Error("كلمة مرور المدير غير صحيحة.");
       const snapshot = await readLocalSnapshot();
       if (!snapshot) throw new Error("لا توجد نسخة محلية محفوظة يمكن ترحيلها بأمان.");
       const currentEntries = entriesRef.current;
-      if (snapshot.updatedAt === undefined ||
-          JSON.stringify(snapshot.entries) !== JSON.stringify(currentEntries) ||
-          JSON.stringify(snapshot.items ?? []) !== JSON.stringify(items) ||
-          JSON.stringify(snapshot.parties ?? []) !== JSON.stringify(parties) ||
-          JSON.stringify(snapshot.rates) !== JSON.stringify(rates) ||
+      if (!snapshot.updatedAt || snapshot.updatedAt !== snapshotRevisionRef.current ||
           snapshot.company?.baseCurrency !== company.baseCurrency) {
-        throw new Error("تغيرت البيانات منذ آخر حفظ محلي أو ما زال الحفظ جارياً. انتظر اكتمال الحفظ ثم أعد المعاينة.");
+        throw new Error("تغير إصدار البيانات المحلية منذ المعاينة. أعد تحميل البيانات ثم أعد المعاينة.");
       }
       const ledgerBaseCurrency = getLedgerBaseCurrency();
       const result = buildCurrencyMigration({
@@ -430,15 +432,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         target, approvedBy: company.user.trim() || "مدير الجهاز",
         auditId: crypto.randomUUID(), at: new Date().toISOString(),
       });
-      await writeCurrencyMigrationAtomically({
+      const migratedRevision = await writeCurrencyMigrationAtomically({
         expectedSnapshotUpdatedAt: snapshot.updatedAt,
         audit: result.audit,
         snapshot: {
-          schemaVersion: 5, company: result.company, accounts,
+          schemaVersion: 6, company: result.company, accounts,
           parties: result.parties, items: result.items, warehouses,
           entries: result.entries, rates: result.rates, displayCur,
         },
       });
+      snapshotRevisionRef.current = migratedRevision;
       skipNextAutoSave.current = true;
       setCompany(result.company);
       setRates(result.rates);

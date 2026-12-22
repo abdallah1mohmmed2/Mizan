@@ -97,7 +97,7 @@ export async function writeLocalSnapshot(
       const tx = db.transaction(STORE_NAME, "readwrite");
       const store = tx.objectStore(STORE_NAME);
       const currentRequest = store.get(SNAPSHOT_KEY);
-      const nextUpdatedAt = new Date().toISOString();
+      const nextUpdatedAt = `${new Date().toISOString()}#${crypto.randomUUID()}`;
       currentRequest.onsuccess = () => {
         const current = currentRequest.result as LocalSnapshot | undefined;
         if ((current?.updatedAt ?? null) !== expectedUpdatedAt) {
@@ -130,6 +130,7 @@ export async function writeCurrencyMigrationAtomically(input: AtomicMigrationInp
       const auditRequest = audits.get(input.audit.id);
       let current: LocalSnapshot | undefined;
       let auditExists = false;
+      let committedRevision = "";
       let ready = 0;
       const continueWhenReady = () => {
         ready += 1;
@@ -142,10 +143,11 @@ export async function writeCurrencyMigrationAtomically(input: AtomicMigrationInp
           tx.abort();
           return;
         }
-        const now = new Date().toISOString();
+        const now = `${new Date().toISOString()}#${crypto.randomUUID()}`;
         backups.put({ ...current, backupId: input.audit.id, backedUpAt: now } satisfies BackupSnapshot, input.audit.id);
         audits.add({ ...input.audit }, input.audit.id);
         snapshots.put({ ...input.snapshot, updatedAt: now } satisfies LocalSnapshot, SNAPSHOT_KEY);
+        committedRevision = now;
 
         const keysRequest = backups.getAllKeys();
         const valuesRequest = backups.getAll();
@@ -162,7 +164,7 @@ export async function writeCurrencyMigrationAtomically(input: AtomicMigrationInp
       };
       currentRequest.onsuccess = () => { current = currentRequest.result as LocalSnapshot | undefined; continueWhenReady(); };
       auditRequest.onsuccess = () => { auditExists = auditRequest.result !== undefined; continueWhenReady(); };
-      tx.oncomplete = () => resolve((snapshots.get(SNAPSHOT_KEY) as IDBRequest<LocalSnapshot>).result.updatedAt);
+      tx.oncomplete = () => resolve(committedRevision);
       tx.onerror = () => reject(transactionError(tx, "فشل حفظ الترحيل الذري."));
       tx.onabort = () => reject(transactionError(tx, auditExists
         ? "معرّف سجل الترحيل مستخدم مسبقاً."
