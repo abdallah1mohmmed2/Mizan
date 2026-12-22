@@ -88,7 +88,7 @@ export function CompanySettings() {
       <div className="mb-4 flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-lg bg-blue-soft text-blue-mid"><ArrowRightLeft size={21}/></div><div><h2 className="font-extrabold text-navy-900">ترحيل العملة الأساسية</h2><p className="text-xs text-muted">معاينة منفصلة ثم اعتماد بكلمة مرور المدير، مع نسخة احتياطية وسجل تدقيق.</p></div></div>
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
         <label className="text-sm font-semibold">العملة المستهدفة<select value={target} onChange={e=>{setTarget(e.target.value as CurCode);setPreview(null);setConfirmed(false);}} className="mt-1 h-10 w-full rounded-md border border-line px-3"><option value="YER">ريال يمني (YER)</option><option value="SAR">ريال سعودي (SAR)</option><option value="USD">دولار أمريكي (USD)</option></select></label>
-        <button onClick={createPreview} disabled={!storageReady || !!storageError || target === company.baseCurrency || migrating} className="h-10 rounded-lg bg-navy-800 px-4 text-sm font-bold text-white disabled:opacity-50">إنشاء معاينة الترحيل</button>
+        <button onClick={createPreview} disabled={!storageReady || !!storageError || migrating} className="h-10 rounded-lg bg-navy-800 px-4 text-sm font-bold text-white disabled:opacity-50">إنشاء معاينة الترحيل</button>
       </div>
       {preview && !preview.ok && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{preview.error}</p>}
       {preview?.ok && <div className="mt-4 space-y-4 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
