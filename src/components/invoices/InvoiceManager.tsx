@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2, Printer, FileText, Save } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
-import { ITEMS, type SourceDocumentLine } from "@/lib/demo-data";
+import type { SourceDocumentLine } from "@/lib/demo-data";
+import { itemWarehouseBalance } from "@/lib/inventory";
 import { CURRENCIES, CUR_CODES, fmtDate, fmtMoney, round2, type CurCode } from "@/lib/format";
 
 type InvoiceKind = "sale" | "purchase";
@@ -15,13 +16,14 @@ const initialLine = (): InvoiceLine => ({ itemCode: "", quantity: "1", unitPrice
 
 export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
   const isSale = kind === "sale";
-  const { parties, entries, accounts, rates, submitEntry, toast, storageReady, storageError } = useApp();
+  const { parties, entries, accounts, items, warehouses, rates, submitEntry, toast, storageReady, storageError } = useApp();
   const [partyId, setPartyId] = useState("");
   const [date, setDate] = useState(today);
   const [cur, setCur] = useState<CurCode>("YER");
   const [rate, setRate] = useState(String(rates.YER));
   const [paid, setPaid] = useState("0");
   const [settlementAccount, setSettlementAccount] = useState("");
+  const [warehouseId, setWarehouseId] = useState(warehouses.find((warehouse) => warehouse.active)?.id ?? "");
   const [lines, setLines] = useState<InvoiceLine[]>([initialLine()]);
   const [errors, setErrors] = useState<string[]>([]);
   const [savedNo, setSavedNo] = useState("");
@@ -30,11 +32,13 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
   const availableParties = parties.filter((p) => p.kind === partyKind && p.active !== false);
   const cashAccounts = accounts.filter((a) => a.leaf && (a.role === "cash" || a.role === "bank") && (!a.cur || a.cur === cur));
   const selectedParty = availableParties.find((p) => p.id === partyId);
+  const availableItems = items.filter((item) => item.active !== false);
+  const availableWarehouses = warehouses.filter((warehouse) => warehouse.active);
 
   const calculated = useMemo(() => {
     const parsedRate = Number(rate);
     const details = lines.map((line) => {
-      const item = ITEMS.find((candidate) => candidate.code === line.itemCode);
+      const item = items.find((candidate) => candidate.code === line.itemCode);
       const quantity = Number(line.quantity);
       const unitPrice = Number(line.unitPrice);
       const valid = !!item && Number.isFinite(quantity) && quantity > 0 &&
@@ -48,7 +52,7 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
     const paidAmount = round2(Number(paid));
     const paidValid = Number.isFinite(paidAmount) && paidAmount >= 0 && paidAmount <= total;
     return { details, total, costTotal, paidAmount, paidValid, due: round2(total - (paidValid ? paidAmount : 0)) };
-  }, [lines, rate, paid, isSale]);
+  }, [lines, rate, paid, isSale, items]);
 
   const documentEntries = entries
     .filter((entry) => entry.document?.kind === kind)
@@ -59,7 +63,7 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
       if (i !== index) return line;
       const next = { ...line, ...patch };
       if (patch.itemCode) {
-        const item = ITEMS.find((candidate) => candidate.code === patch.itemCode);
+        const item = items.find((candidate) => candidate.code === patch.itemCode);
         const divisor = Number(rate) > 0 ? Number(rate) : 1;
         next.unitPrice = item ? String(round2((isSale ? item.price : item.cost) / divisor)) : "";
       }
@@ -71,7 +75,7 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
     setCur(next);
     setRate(String(rates[next]));
     setLines((current) => current.map((line) => {
-      const item = ITEMS.find((candidate) => candidate.code === line.itemCode);
+      const item = items.find((candidate) => candidate.code === line.itemCode);
       return { ...line, unitPrice: item ? String(round2((isSale ? item.price : item.cost) / rates[next])) : "" };
     }));
     setSettlementAccount("");
@@ -82,6 +86,8 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
     if (!storageReady) nextErrors.push("انتظر حتى يكتمل تحميل قاعدة البيانات المحلية.");
     if (storageError) nextErrors.push(storageError);
     if (!selectedParty) nextErrors.push(isSale ? "اختر عميلاً نشطاً." : "اختر مورداً نشطاً.");
+    if (!availableWarehouses.some((warehouse) => warehouse.id === warehouseId)) nextErrors.push("اختر مستودعاً نشطاً.");
+    if (isSale && calculated.details.some((line) => line.valid && itemWarehouseBalance(entries, items, warehouses, line.item!.code, warehouseId) < line.quantity)) nextErrors.push("الكمية المطلوبة تتجاوز الرصيد المتاح في المستودع المحدد.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z")) ||
       new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date) nextErrors.push("تاريخ الفاتورة غير صالح.");
     if (!Number.isFinite(Number(rate)) || Number(rate) <= 0) nextErrors.push("سعر الصرف يجب أن يكون أكبر من صفر.");
@@ -157,11 +163,11 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
 
       <section className="rounded-xl border border-line bg-white p-4 md:p-5">
         <div className="mb-4 flex items-center gap-2"><FileText size={18} className="text-blue-mid"/><h2 className="font-bold text-navy-900">إنشاء فاتورة {isSale ? "بيع" : "شراء"}</h2></div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-xs font-semibold text-muted">{isSale ? "العميل" : "المورد"}<select value={partyId} onChange={(e) => setPartyId(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"><option value="">اختر {isSale ? "العميل" : "المورد"}</option>{availableParties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}</select></label>
           <label className="text-xs font-semibold text-muted">تاريخ الفاتورة<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"/></label>
           <label className="text-xs font-semibold text-muted">العملة<select value={cur} onChange={(e) => changeCurrency(e.target.value as CurCode)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink">{CUR_CODES.map((code) => <option key={code} value={code}>{CURRENCIES[code].name}</option>)}</select></label>
-          <label className="text-xs font-semibold text-muted">سعر الصرف إلى الريال اليمني<input type="number" min="0.000001" step="any" value={rate} onChange={(e) => setRate(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"/></label>
+          <label className="text-xs font-semibold text-muted">سعر الصرف إلى الريال اليمني<input type="number" min="0.000001" step="any" value={rate} onChange={(e) => setRate(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"/></label>\n          <label className="text-xs font-semibold text-muted">المستودع<select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink"><option value="">اختر المستودع</option>{availableWarehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label>
         </div>
 
         <div className="mt-5 overflow-x-auto rounded-lg border border-line">
@@ -170,7 +176,7 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
             <tbody>{lines.map((line, index) => {
               const detail = calculated.details[index];
               return <tr key={index} className="border-t border-line">
-                <td className="px-3 py-2"><select value={line.itemCode} onChange={(e) => updateLine(index, { itemCode: e.target.value })} className="h-10 w-full rounded-md border border-line bg-white px-2"><option value="">اختر الصنف</option>{ITEMS.map((item) => <option key={item.code} value={item.code}>{item.name} ({item.code})</option>)}</select></td>
+                <td className="px-3 py-2"><select value={line.itemCode} onChange={(e) => updateLine(index, { itemCode: e.target.value })} className="h-10 w-full rounded-md border border-line bg-white px-2"><option value="">اختر الصنف</option>{availableItems.map((item) => <option key={item.code} value={item.code}>{item.name} ({item.code}) · المتاح {itemWarehouseBalance(entries, items, warehouses, item.code, warehouseId)}</option>)}</select></td>
                 <td className="px-3 py-2"><input type="number" min="0.001" step="any" value={line.quantity} onChange={(e) => updateLine(index, { quantity: e.target.value })} className="h-10 w-24 rounded-md border border-line px-2"/></td>
                 <td className="px-3 py-2"><input type="number" min="0.001" step="any" value={line.unitPrice} onChange={(e) => updateLine(index, { unitPrice: e.target.value })} className="h-10 w-32 rounded-md border border-line px-2"/></td>
                 <td className="whitespace-nowrap px-3 py-2 font-bold">{fmtMoney(detail?.total ?? 0, cur)}</td>
