@@ -68,11 +68,11 @@ export function accountBalance(es: JEntry[], code: string, to?: string): number 
 }
 
 /** رصيد الحساب بعملته الأصلية (للصناديق والبنوك) */
-export function accountOriginalBalance(es: JEntry[], code: string): number {
+export function accountOriginalBalance(es: JEntry[], code: string, baseCurrency: CurCode = "YER"): number {
   const a = accMap.get(code);
   let s = 0;
   for (const e of es) {
-    if (e.status !== "posted" || e.cur !== (a?.cur ?? "YER")) continue;
+    if (e.status !== "posted" || e.cur !== (a?.cur ?? baseCurrency)) continue;
     for (const l of e.lines) if (l.acc === code) s += l.dr - l.cr;
   }
   return round2(s);

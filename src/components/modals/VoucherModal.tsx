@@ -35,7 +35,7 @@ export function VoucherModal({ kind }: { kind: "receipt" | "payment" }) {
   const selectedParty = parties.find((p) => p.id === party);
   const bal = useMemo(() => partyBalances(entries, isReceipt ? "customer" : "supplier"), [entries, isReceipt]);
   const pBal = party ? bal.get(party) ?? 0 : 0;
-  const cashBal = cashAcc ? accountOriginalBalance(entries, cashAcc.code) : 0;
+  const cashBal = cashAcc ? accountOriginalBalance(entries, cashAcc.code, company.baseCurrency) : 0;
   const warn = selectedParty && amt > 0 && Number.isFinite(rate) && amt * rate > pBal + 0.5
     ? `المبلغ أكبر من رصيد ${isReceipt ? "العميل" : "المورد"} الحالي، وسيتحول الفائض إلى رصيد ${isReceipt ? "دائن للعميل" : "مدين على المورد"}.`
     : "";

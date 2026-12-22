@@ -28,7 +28,7 @@ function returnedQuantity(entries: JEntry[], invoice: InvoiceEntry, itemCode: st
 }
 
 export function OperationsManager({ mode }: { mode: Mode }) {
-  const { entries, accounts, items, warehouses, submitEntry, toast, storageReady, storageError } = useApp();
+  const { entries, accounts, items, warehouses, company, submitEntry, toast, storageReady, storageError } = useApp();
   const [invoiceId, setInvoiceId] = useState("");
   const [date, setDate] = useState(localISODate);
   const [quantities, setQuantities] = useState<Record<number, string>>({});
@@ -46,9 +46,9 @@ export function OperationsManager({ mode }: { mode: Mode }) {
   const invoice = invoices.find((entry) => entry.id === invoiceId);
   const isSales = invoice?.document.kind === "sale";
   const isReceipt = invoice?.document.kind === "sale";
-  const cur = invoice?.cur ?? "YER";
+  const cur = invoice?.cur ?? company.baseCurrency;
   const rate = invoice?.rate ?? 1;
-  const cashAccounts = accounts.filter((account) => account.leaf && (account.role === "cash" || account.role === "bank") && (!account.cur || account.cur === cur));
+  const cashAccounts = accounts.filter((account) => account.leaf && (account.role === "cash" || account.role === "bank") && (account.cur ?? company.baseCurrency) === cur);
 
   const returnLines = invoice ? invoice.document.lines.map((line, index) => {
     const already = returnedQuantity(entries, invoice, line.itemCode);

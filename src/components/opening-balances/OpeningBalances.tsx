@@ -30,9 +30,9 @@ const validISODate = (value: string) =>
   new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 
 export function OpeningBalances() {
-  const { accounts, parties, entries, rates, submitEntry, toast, storageReady, storageError } = useApp();
+  const { accounts, parties, entries, rates, company, submitEntry, toast, storageReady, storageError } = useApp();
   const [date, setDate] = useState("");
-  const [cur, setCur] = useState<CurCode>("YER");
+  const [cur, setCur] = useState<CurCode>(company.baseCurrency);
   const [rate, setRate] = useState("1");
   const [description, setDescription] = useState("قيد الأرصدة الافتتاحية");
   const [lines, setLines] = useState<OpeningLine[]>([blankLine(), blankLine()]);
@@ -40,7 +40,7 @@ export function OpeningBalances() {
   const [saving, setSaving] = useState(false);
 
   const availableAccounts = useMemo(
-    () => accounts.filter((a) => a.leaf && (!a.cur || a.cur === cur)),
+    () => accounts.filter((a) => a.leaf && (a.cur ?? company.baseCurrency) === cur),
     [accounts, cur],
   );
   const parsed = useMemo(() => lines.map((line) => ({
@@ -105,11 +105,11 @@ export function OpeningBalances() {
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} disabled={!storageReady || saving} />
           </Field>
           <Field label="عملة هذا القيد">
-            <select value={cur} onChange={(e) => { const next = e.target.value as CurCode; setCur(next); setRate(String(rates[next])); }} className={inputClass} disabled={!storageReady || saving}>
+            <select value={cur} onChange={(e) => { const next = e.target.value as CurCode; setCur(next); setRate(String(next === company.baseCurrency ? 1 : rates[next])); }} className={inputClass} disabled={!storageReady || saving}>
               {CUR_CODES.map((code) => <option key={code} value={code}>{CURRENCIES[code].name}</option>)}
             </select>
           </Field>
-          <Field label="سعر الصرف المحفوظ" hint={cur === "YER" ? "عملة الأساس المحاسبية الحالية" : "يُحفظ داخل القيد ولا يتغير بتعديل الأسعار لاحقاً"}>
+          <Field label="سعر الصرف المحفوظ" hint={cur === company.baseCurrency ? "عملة الأساس المحاسبية الحالية" : "يُحفظ داخل القيد ولا يتغير بتعديل الأسعار لاحقاً"}>
             <input type="number" min="0.000001" step="any" value={rate} onChange={(e) => setRate(e.target.value)} className={inputClass} disabled={!storageReady || saving || cur === "YER"} />
           </Field>
           <Field label="بيان القيد" className="md:col-span-3">

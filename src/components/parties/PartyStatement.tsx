@@ -77,7 +77,7 @@ export function PartyStatement() {
     const label = party?.kind === "customer"
       ? (isPositive ? "عليه" : "له")
       : (isPositive ? "له" : "عليه");
-    return label + " " + fmtMoney(Math.abs(balance), "YER");
+    return label + " " + fmtMoney(Math.abs(balance), company.baseCurrency);
   };
 
   if (!storageReady) return <div className="p-6 text-sm text-muted">جارٍ تحميل السجل المحلي…</div>;
@@ -127,8 +127,8 @@ export function PartyStatement() {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-line bg-white p-4"><div className="text-xs text-muted">الرصيد المرحّل قبل الفترة</div><div className="mt-1 font-bold text-navy-900">{balanceLabel(statement.opening)}</div></div>
-        <div className="rounded-xl border border-line bg-white p-4"><div className="text-xs text-muted">إجمالي المدين خلال الفترة</div><div className="mt-1 font-bold text-navy-900">{fmtMoney(statement.totalDebit, "YER")}</div></div>
-        <div className="rounded-xl border border-line bg-white p-4"><div className="text-xs text-muted">إجمالي الدائن خلال الفترة</div><div className="mt-1 font-bold text-navy-900">{fmtMoney(statement.totalCredit, "YER")}</div></div>
+        <div className="rounded-xl border border-line bg-white p-4"><div className="text-xs text-muted">إجمالي المدين خلال الفترة</div><div className="mt-1 font-bold text-navy-900">{fmtMoney(statement.totalDebit, company.baseCurrency)}</div></div>
+        <div className="rounded-xl border border-line bg-white p-4"><div className="text-xs text-muted">إجمالي الدائن خلال الفترة</div><div className="mt-1 font-bold text-navy-900">{fmtMoney(statement.totalCredit, company.baseCurrency)}</div></div>
       </div>
 
       <section className="overflow-hidden rounded-xl border border-line bg-white print-flat">
@@ -140,14 +140,14 @@ export function PartyStatement() {
               <tr className="border-t border-line bg-slate-50 font-semibold"><td colSpan={4} className="px-3 py-3">رصيد مرحّل قبل الفترة</td><td colSpan={3} className="px-3 py-3">{balanceLabel(statement.opening)}</td></tr>
               {statement.rows.map((row) => <tr key={row.key} className="border-t border-line">
                 <td className="whitespace-nowrap px-3 py-3">{fmtDate(row.date)}</td><td className="px-3 py-3 font-mono text-xs">{row.no}</td><td className="px-3 py-3">{row.description}{row.document && <div className="mt-1 rounded bg-slate-50 p-2 text-[11px] leading-relaxed text-muted"><div className="font-bold text-navy-800">تفاصيل المستند الأصلي · {row.document.kind === "sale" ? "فاتورة بيع" : row.document.kind === "purchase" ? "فاتورة شراء" : row.document.kind === "salesReturn" ? "مرتجع مبيعات" : row.document.kind === "purchaseReturn" ? "مرتجع مشتريات" : row.document.kind === "receipt" ? "سند قبض" : "سند صرف"}</div><div>{row.document.kind === "receipt" || row.document.kind === "payment" ? "مبلغ السند: " + fmtMoney(row.document.allocatedAmount ?? row.document.paidAmount, row.documentCurrency ?? "YER") : "الإجمالي: " + fmtMoney(row.document.lines.reduce((sum, line) => sum + line.lineTotal, 0), row.documentCurrency ?? "YER") + " · المدفوع: " + fmtMoney(row.document.paidAmount, row.documentCurrency ?? "YER") + " · المتبقي: " + fmtMoney(row.document.dueAmount, row.documentCurrency ?? "YER")}</div>{row.document.lines.length > 0 && <ul className="mt-1 list-disc pe-4">{row.document.lines.map((line, lineIndex) => <li key={lineIndex}>{line.itemName} — {line.quantity} {line.unit} × {fmtMoney(line.unitPrice, row.documentCurrency ?? "YER")}</li>)}</ul>}</div>}</td><td className="px-3 py-3 text-xs">{row.type}</td>
-                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{row.debit ? fmtMoney(row.debit, "YER") : "—"}</td><td className="whitespace-nowrap px-3 py-3 tabular-nums">{row.credit ? fmtMoney(row.credit, "YER") : "—"}</td><td className="whitespace-nowrap px-3 py-3 font-bold">{balanceLabel(row.balance)}</td>
+                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{row.debit ? fmtMoney(row.debit, company.baseCurrency) : "—"}</td><td className="whitespace-nowrap px-3 py-3 tabular-nums">{row.credit ? fmtMoney(row.credit, company.baseCurrency) : "—"}</td><td className="whitespace-nowrap px-3 py-3 font-bold">{balanceLabel(row.balance)}</td>
               </tr>)}
               {statement.rows.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-muted">لا توجد حركات مرحّلة لهذا الطرف ضمن الفترة المحددة.</td></tr>}
             </tbody>
-            <tfoot className="border-t-2 border-navy-200 bg-navy-50 font-bold"><tr><td colSpan={4} className="px-3 py-3">إجمالي الفترة</td><td className="px-3 py-3">{fmtMoney(statement.totalDebit, "YER")}</td><td className="px-3 py-3">{fmtMoney(statement.totalCredit, "YER")}</td><td className="px-3 py-3">{balanceLabel(statement.closing)}</td></tr></tfoot>
+            <tfoot className="border-t-2 border-navy-200 bg-navy-50 font-bold"><tr><td colSpan={4} className="px-3 py-3">إجمالي الفترة</td><td className="px-3 py-3">{fmtMoney(statement.totalDebit, company.baseCurrency)}</td><td className="px-3 py-3">{fmtMoney(statement.totalCredit, company.baseCurrency)}</td><td className="px-3 py-3">{balanceLabel(statement.closing)}</td></tr></tfoot>
           </table>
         </div>
-        <div className="border-t border-line px-4 py-3 text-[11px] text-muted">جميع المبالغ محوّلة بسعر الصرف المحفوظ في كل قيد إلى العملة الأساسية الحالية للمحرك (الريال اليمني). المسودات غير مدرجة.</div>
+        <div className="border-t border-line px-4 py-3 text-[11px] text-muted">جميع المبالغ محوّلة بسعر الصرف المحفوظ في كل قيد إلى العملة الأساسية الحالية للشركة. المسودات غير مدرجة.</div>
       </section>
       <footer className="print-only mt-8 grid grid-cols-2 gap-8 text-center text-sm"><div className="border-t border-slate-400 pt-2">توقيع المحاسب</div><div className="border-t border-slate-400 pt-2">اعتماد الإدارة</div></footer>
     </div>

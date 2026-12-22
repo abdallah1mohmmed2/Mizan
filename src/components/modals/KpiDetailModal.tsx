@@ -124,7 +124,7 @@ export function KpiDetailModal({ kpi, period }: { kpi: string; period: string })
     );
   } else if (kpi === "cash") {
     const rows = accounts.filter((a) => a.leaf && (a.role === "cash" || a.role === "bank")).map((a) => ({
-      code: a.code, name: a.name, cur: a.cur ?? company.baseCurrency, orig: accountOriginalBalance(entries, a.code), base: accountBalance(entries, a.code), type: a.role === "bank" ? "بنك" : "صندوق",
+      code: a.code, name: a.name, cur: a.cur ?? company.baseCurrency, orig: accountOriginalBalance(entries, a.code, company.baseCurrency), base: accountBalance(entries, a.code), type: a.role === "bank" ? "بنك" : "صندوق",
     }));
     const total = rows.reduce((s, r) => s + r.base, 0);
     const cols: Col<(typeof rows)[number]>[] = [

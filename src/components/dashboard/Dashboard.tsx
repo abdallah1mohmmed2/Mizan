@@ -176,11 +176,11 @@ export function Dashboard() {
               <thead><tr className="bg-navy-50 text-xs font-bold text-navy-900"><th className="px-3 py-2 text-start">الحساب</th><th className="px-3 py-2 text-end">بالعملة الأصلية</th><th className="px-3 py-2 text-end">بعملة العرض</th></tr></thead>
               <tbody>
                 {cashAccs.map((a) => {
-                  const c = a.cur ?? "YER";
+                  const c = a.cur ?? company.baseCurrency;
                   return (
                     <tr key={a.code} className="border-t border-line">
                       <td className="px-3 py-2"><span className="font-bold">{a.name}</span></td>
-                      <td className="num px-3 py-2 text-end text-muted">{fmtNum(accountOriginalBalance(entries, a.code), CURRENCIES[c].dec)} {CURRENCIES[c].symbol}</td>
+                      <td className="num px-3 py-2 text-end text-muted">{fmtNum(accountOriginalBalance(entries, a.code, company.baseCurrency), CURRENCIES[c].dec)} {CURRENCIES[c].symbol}</td>
                       <td className="num px-3 py-2 text-end font-bold">{money(accountBalance(entries, a.code))}</td>
                     </tr>
                   );
