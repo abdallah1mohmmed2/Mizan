@@ -141,12 +141,15 @@ export interface SourceDocumentLine {
 }
 
 export interface SourceDocument {
-  kind: "sale" | "purchase";
+  kind: "sale" | "purchase" | "salesReturn" | "purchaseReturn" | "receipt" | "payment";
   partyId: string;
   partyName: string;
   paidAmount: number;
   dueAmount: number;
   settlementAccount?: string;
+  warehouseId?: string;
+  originalEntryId?: string;
+  allocatedAmount?: number;
   lines: SourceDocumentLine[];
 }
 
@@ -179,7 +182,19 @@ export interface Item {
   reorder: number;
   sold: number; // الكمية المباعة منذ بداية السنة (عرض)
   prevSold: number;
+  active?: boolean;
 }
+
+export interface Warehouse {
+  id: string;
+  name: string;
+  location: string;
+  active: boolean;
+}
+
+export const DEFAULT_WAREHOUSES: Warehouse[] = [
+  { id: "WH-MAIN", name: "المستودع الرئيسي", location: "", active: true },
+];
 
 export const ITEMS: Item[] = [
   { code: "P001", barcode: "6281000000011", name: "أرز بسمتي 5 كجم", unit: "كيس", cost: 6200, price: 7400, stock: 840, reorder: 300, sold: 5240, prevSold: 0 },
