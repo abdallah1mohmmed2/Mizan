@@ -1,0 +1,30 @@
+import type { Item, JEntry, Warehouse } from "@/lib/demo-data";
+import { round2 } from "@/lib/format";
+
+export function itemWarehouseBalance(
+  entries: JEntry[], items: Item[], warehouses: Warehouse[], itemCode: string, warehouseId: string,
+): number {
+  const item = items.find((candidate) => candidate.code === itemCode);
+  if (!item) return 0;
+  const openingWarehouse = warehouses[0]?.id;
+  let balance = warehouseId === openingWarehouse ? item.stock : 0;
+  for (const entry of entries) {
+    if (entry.status !== "posted" || !entry.document || entry.document.warehouseId !== warehouseId) continue;
+    const kind = entry.document.kind;
+    const direction = kind === "purchase" || kind === "salesReturn" ? 1
+      : kind === "sale" || kind === "purchaseReturn" ? -1 : 0;
+    if (!direction) continue;
+    for (const line of entry.document.lines) {
+      if (line.itemCode === itemCode) balance += direction * line.quantity;
+    }
+  }
+  return round2(balance);
+}
+
+export function itemTotalBalance(entries: JEntry[], items: Item[], warehouses: Warehouse[], itemCode: string): number {
+  return round2(warehouses.reduce((sum, warehouse) => sum + itemWarehouseBalance(entries, items, warehouses, itemCode, warehouse.id), 0));
+}
+
+export function lowStockItems(entries: JEntry[], items: Item[], warehouses: Warehouse[]) {
+  return items.filter((item) => item.active !== false && itemTotalBalance(entries, items, warehouses, item.code) <= item.reorder);
+}
