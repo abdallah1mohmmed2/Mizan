@@ -90,3 +90,24 @@ test("يرفض القيد المرحل غير المتوازن ولا يغير �
   }), /غير متوازن/);
   assert.equal(JSON.stringify({ entry, item, party }), before);
 });
+
+
+test("يعالج إعداداً قديماً يعرض SAR بينما الدفاتر الفعلية محسوبة على YER", () => {
+  const result = buildCurrencyMigration({
+    company: company("SAR"),
+    ledgerBaseCurrency: "YER",
+    rates: ratesFor("YER"),
+    entries: [entry],
+    items: [item],
+    parties: [party],
+    target: "SAR",
+    approvedBy: "مدير",
+    auditId: "MIG-LEGACY",
+    at: "2026-12-22T12:00:00Z",
+  });
+  assert.equal(result.audit.from, "YER");
+  assert.equal(result.audit.to, "SAR");
+  assert.equal(result.company.baseCurrency, "SAR");
+  assert.equal(result.rates.SAR, 1);
+  assert.equal(result.entries[0].rate, entry.rate, "السعر التاريخي لا يتغير");
+});
