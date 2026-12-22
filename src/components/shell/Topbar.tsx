@@ -89,7 +89,7 @@ function CurrencyMenu() {
             ))}
           </div>
           <div className="mb-1 text-xs font-bold text-navy-900">أسعار الصرف (مقابل العملة الأساسية: {CURRENCIES[company.baseCurrency].name})</div>
-          {(["SAR", "USD"] as CurCode[]).map((c) => (
+          {CUR_CODES.filter((c) => c !== company.baseCurrency).map((c) => (
             <div key={c} className="mb-1.5 flex items-center gap-2 text-xs">
               <span className="w-24 text-muted">1 {CURRENCIES[c].name}</span>
               <span>=</span>
