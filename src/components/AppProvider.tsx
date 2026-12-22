@@ -3,11 +3,11 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode,
 } from "react";
-import { ACCOUNTS, COMPANY, DEFAULT_RATES, type Account, type CompanyProfile, type JEntry } from "@/lib/demo-data";
+import { ACCOUNTS, COMPANY, DEFAULT_RATES, PARTIES, type Account, type CompanyProfile, type JEntry, type Party } from "@/lib/demo-data";
 import { fmtMoney, type CurCode } from "@/lib/format";
 import { readLocalSnapshot, writeLocalSnapshot } from "@/lib/local-store";
 import {
-  buildAlerts, nextId, nextNo, TYPE_PREFIX, validateEntry, registerAccounts, type AppAlert, type EntryInput,
+  buildAlerts, nextId, nextNo, TYPE_PREFIX, validateEntry, registerAccounts, registerParties, type AppAlert, type EntryInput,
 } from "@/lib/accounting";
 
 export type ModalState =
@@ -25,6 +25,10 @@ export interface Toast { id: number; kind: "success" | "error" | "warn" | "info"
 interface Ctx {
   entries: JEntry[];
   accounts: Account[];
+  parties: Party[];
+  addParty: (party: Omit<Party, "id">) => { ok: boolean; error?: string };
+  updateParty: (id: string, patch: Pick<Party, "name" | "city" | "phone" | "limit" | "cur">) => { ok: boolean; error?: string };
+  setPartyActive: (id: string, active: boolean) => { ok: boolean; error?: string };
   company: CompanyProfile;
   updateCompany: (company: CompanyProfile) => { ok: boolean; error?: string };
   addAccount: (account: Account) => { ok: boolean; error?: string };
@@ -72,6 +76,7 @@ export const useApp = () => {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<JEntry[]>([]);
   const [accounts, setAccounts] = useState<Account[]>(ACCOUNTS);
+  const [parties, setParties] = useState<Party[]>([]);
   const [company, setCompany] = useState<CompanyProfile>({ ...COMPANY, activity: "تجارة عامة", phone: "", address: "", baseCurrency: "YER", fiscalYearStart: "2026-01-01" });
   const [rates, setRates] = useState(DEFAULT_RATES);
   const [displayCur, setDisplayCur] = useState<CurCode>("YER");
@@ -115,7 +120,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return true;
           });
           const valid =
-            (snapshot.schemaVersion === 1 || snapshot.schemaVersion === 2 || snapshot.schemaVersion === 3) &&
+            (snapshot.schemaVersion === 1 || snapshot.schemaVersion === 2 || snapshot.schemaVersion === 3 || snapshot.schemaVersion === 4) &&
             entriesValid &&
             snapshot.rates &&
             Number.isFinite(snapshot.rates.YER) && snapshot.rates.YER > 0 &&
@@ -125,6 +130,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (!valid) throw new Error("نسخة البيانات المحلية غير صالحة أو من إصدار غير مدعوم. أوقفنا الكتابة لحماية بياناتك.");
           const restoredAccounts = snapshot.accounts ?? ACCOUNTS;
           if (!Array.isArray(restoredAccounts) || restoredAccounts.some((a) => !a || typeof a.code !== "string" || !a.code.trim() || typeof a.name !== "string" || !a.name.trim() || !["asset", "liability", "equity", "revenue", "expense"].includes(a.type) || typeof a.leaf !== "boolean") || new Set(restoredAccounts.map((a) => a.code)).size !== restoredAccounts.length || restoredAccounts.some((a) => a.parent && !restoredAccounts.some((p) => p.code === a.parent && !p.leaf))) throw new Error("دليل الحسابات المحلي غير صالح. أوقفنا الكتابة لحماية البيانات.");
+          const restoredParties = snapshot.parties ?? PARTIES.map((party) => ({ ...party, active: true }));
+          if (!Array.isArray(restoredParties) || restoredParties.some((p) => !p || typeof p.id !== "string" || !p.id.trim() || typeof p.name !== "string" || !p.name.trim() || !["customer", "supplier"].includes(p.kind) || typeof p.city !== "string" || typeof p.phone !== "string" || (p.active !== undefined && typeof p.active !== "boolean") || (p.limit !== undefined && (!Number.isFinite(p.limit) || p.limit < 0))) || new Set(restoredParties.map((p) => p.id)).size !== restoredParties.length) throw new Error("قائمة العملاء والموردين المحلية غير صالحة. أوقفنا الكتابة لحماية البيانات.");
+          registerParties(restoredParties);
+          setParties(restoredParties);
           const restoredCompany = snapshot.company ?? { ...COMPANY, activity: "تجارة عامة", phone: "", address: "", baseCurrency: "YER" as const, fiscalYearStart: "2026-01-01" };
           if (!restoredCompany || typeof restoredCompany.name !== "string" || !restoredCompany.name.trim() || typeof restoredCompany.activity !== "string" || !["YER", "SAR", "USD"].includes(restoredCompany.baseCurrency) || typeof restoredCompany.fiscalYearStart !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(restoredCompany.fiscalYearStart) || typeof restoredCompany.branch !== "string" || typeof restoredCompany.phone !== "string" || typeof restoredCompany.address !== "string" || typeof restoredCompany.user !== "string" || typeof restoredCompany.role !== "string") throw new Error("ملف الشركة المحلي غير صالح. أوقفنا الكتابة لحماية البيانات.");
           setCompany(restoredCompany);
@@ -148,11 +157,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Persist changes locally. Cloud services are deliberately not involved.
   useEffect(() => {
     if (!storageReady || storageError) return;
-    void writeLocalSnapshot({ schemaVersion: 3, entries, rates, displayCur, accounts, company })
+    void writeLocalSnapshot({ schemaVersion: 4, entries, rates, displayCur, accounts, parties, company })
       .catch((error: unknown) => {
         setStorageError(error instanceof Error ? error.message : "تعذر حفظ البيانات محلياً.");
       });
-  }, [entries, rates, displayCur, accounts, company, storageReady, storageError]);
+  }, [entries, rates, displayCur, accounts, parties, company, storageReady, storageError]);
 
   const alerts = useMemo(() => buildAlerts(entries), [entries]);
 
@@ -190,6 +199,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAccounts(next); registerAccounts(next);
     return { ok: true };
   }, [accounts]);
+
+  const addParty: Ctx["addParty"] = useCallback((party) => {
+    const name = party.name.trim();
+    if (!name) return { ok: false, error: "اسم العميل أو المورد مطلوب." };
+    if (!party.city.trim()) return { ok: false, error: "المدينة مطلوبة." };
+    if (party.limit !== undefined && (!Number.isFinite(party.limit) || party.limit < 0)) return { ok: false, error: "حد الائتمان يجب أن يكون صفراً أو مبلغاً موجباً." };
+    const id = `P${Date.now().toString(36).toUpperCase()}`;
+    const next = [...parties, { ...party, id, name, city: party.city.trim(), phone: party.phone.trim(), active: true }];
+    setParties(next); registerParties(next);
+    return { ok: true };
+  }, [parties]);
+
+  const updateParty: Ctx["updateParty"] = useCallback((id, patch) => {
+    const current = parties.find((p) => p.id === id);
+    if (!current) return { ok: false, error: "العميل أو المورد غير موجود." };
+    if (!patch.name.trim() || !patch.city.trim()) return { ok: false, error: "الاسم والمدينة مطلوبان." };
+    if (patch.limit !== undefined && (!Number.isFinite(patch.limit) || patch.limit < 0)) return { ok: false, error: "حد الائتمان غير صالح." };
+    const next = parties.map((p) => p.id === id ? { ...p, ...patch, name: patch.name.trim(), city: patch.city.trim(), phone: patch.phone.trim() } : p);
+    setParties(next); registerParties(next);
+    return { ok: true };
+  }, [parties]);
+
+  const setPartyActive: Ctx["setPartyActive"] = useCallback((id, active) => {
+    if (!parties.some((p) => p.id === id)) return { ok: false, error: "الطرف غير موجود." };
+    const next = parties.map((p) => p.id === id ? { ...p, active } : p);
+    setParties(next); registerParties(next);
+    return { ok: true };
+  }, [parties]);
 
   const updateAccount: Ctx["updateAccount"] = useCallback((code, patch) => {
     const current = accounts.find((a) => a.code === code);
@@ -291,7 +328,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [palette, modals.length, assistant, mobileNav, openModal, closeModal]);
 
   const value: Ctx = {
-    entries, accounts, addAccount, updateAccount, company, updateCompany, rates, setRate, displayCur, setDisplayCur, money, alerts, readAlerts, markAlertsRead,
+    entries, accounts, parties, addParty, updateParty, setPartyActive, addAccount, updateAccount, company, updateCompany, rates, setRate, displayCur, setDisplayCur, money, alerts, readAlerts, markAlertsRead,
     submitEntry, postDraft, reverseEntry, toast, toasts, dismissToast,
     modals, openModal, closeModal, closeAllModals,
     sidebarCollapsed: collapsed, toggleSidebar: () => setCollapsed((v) => !v),
