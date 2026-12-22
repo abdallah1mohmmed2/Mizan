@@ -3,13 +3,13 @@ import type { EntryInput } from "@/lib/accounting";
 import { round2, type CurCode } from "@/lib/format";
 
 export function buildStockOpeningEntry(input: {
-  code: string; name: string; unit: string; quantity: number; unitCost: number; warehouseId: string; date: string; currency: CurCode;
+  code: string; name: string; unit: string; quantity: number; unitCost: number; warehouseId: string; date: string; currency?: CurCode;
 }): EntryInput {
   const value = round2(input.quantity * input.unitCost);
   return {
     date: input.date,
     desc: `رصيد افتتاحي للمخزون – ${input.name.trim()}`,
-    type: "opening", cur: input.currency, rate: 1, auto: true,
+    type: "opening", cur: input.currency ?? "YER", rate: 1, auto: true,
     openingKey: `stock-opening:${input.code.trim().toUpperCase()}`,
     lines: [
       { acc: "1131", dr: value, cr: 0 },

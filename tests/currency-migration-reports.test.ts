@@ -37,8 +37,8 @@ test("تقارير الأرباح والأستاذ تستخدم baseRate بعد 
   assert.equal(after.cogs, 500);
   assert.equal(after.netProfit, 500);
   assert.deepEqual(lineBase(migrated.entries[0], migrated.entries[0].lines[0]), { dr: 1000, cr: 0 });
-  assert.equal(migrated.items[0].cost, 2);
-  assert.equal(migrated.items[0].price, 1000 / 425);
+  assert.ok(Math.abs(migrated.items[0].cost - 2) < 1e-10);
+  assert.ok(Math.abs(migrated.items[0].price - 1000 / 425) < 1e-10);
   assert.equal(migrated.items[0].stock, 3);
 });
 

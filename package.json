@@ -25,6 +25,7 @@
     "postcss": "8.5.23",
     "tailwindcss": "4.1.17",
     "tsx": "^4.19.3",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "fake-indexeddb": "^6.2.4"
   }
 }
