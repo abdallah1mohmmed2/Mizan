@@ -45,7 +45,7 @@ export function InvoiceManager({ kind }: { kind: InvoiceKind }) {
     const costTotal = isSale && Number.isFinite(parsedRate) && parsedRate > 0
       ? round2(details.reduce((sum, line) => sum + (line.item && line.valid ? line.item.cost * line.quantity / parsedRate : 0), 0))
       : 0;
-    const paidAmount = Number(paid);
+    const paidAmount = round2(Number(paid));
     const paidValid = Number.isFinite(paidAmount) && paidAmount >= 0 && paidAmount <= total;
     return { details, total, costTotal, paidAmount, paidValid, due: round2(total - (paidValid ? paidAmount : 0)) };
   }, [lines, rate, paid, isSale]);
